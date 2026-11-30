@@ -54,7 +54,7 @@ export function jobsAccessRequestEmail(a: JobsAccessRequest, siteUrl: string): {
   return { subject, html };
 }
 
-export function jobsAccessApprovedEmail(name: string, siteUrl: string): { subject: string; html: string } {
+export function jobsAccessApprovedEmail(name: string, siteUrl: string, requested = true): { subject: string; html: string } {
   const first = name.trim().split(/\s+/)[0] || "there";
   const subject = "You now have access to the iCare jobs board";
   const html = `<!doctype html>
@@ -65,7 +65,7 @@ export function jobsAccessApprovedEmail(name: string, siteUrl: string): { subjec
     <tr><td>
       <div style="font-family:Georgia,serif;font-weight:600;font-size:20px;color:#330072;margin-bottom:32px;">i<span style="color:#00A499;">Care</span></div>
       <h1 style="font-family:Georgia,serif;font-weight:600;font-size:26px;color:#330072;line-height:1.3;margin:0 0 16px;">You're in, ${escapeHtml(first)}.</h1>
-      <p style="font-size:16px;line-height:1.6;margin:0 0 20px;">Your request has been approved. You can now browse UK health and care jobs from employers on the Home Office sponsor register, and apply.</p>
+      <p style="font-size:16px;line-height:1.6;margin:0 0 20px;">${requested ? "Your request has been approved." : "The iCare team has opened the jobs board for you."} You can now browse UK health and care jobs from employers on the Home Office sponsor register, and apply.</p>
       <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 32px;"><tr><td>
         <a href="${siteUrl}/jobs" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#330072;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;">Open the jobs board</a>
       </td></tr></table>

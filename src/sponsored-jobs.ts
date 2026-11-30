@@ -60,7 +60,11 @@ sponsoredJobs.get("/status", async (c) => {
   const { data, error } = await supabase.from("sponsored_jobs").select("region");
   if (error) return c.json({ error: error.message }, 500);
   const regions = [...new Set((data || []).map((r) => r.region).filter(Boolean))].sort();
-  return c.json({ access: true, total: (data || []).length, regions });
+  // A member can have access (granted by iCare) without a finished profile; the
+  // page hides the rest of the app's tab bar for them, like Sponsor check does.
+  const { data: me } = await supabase.rpc("my_jobs_access");
+  const onboarded = ((me || {}) as { onboarded?: boolean }).onboarded === true;
+  return c.json({ access: true, onboarded, total: (data || []).length, regions });
 });
 
 // "Request access" — iCare is emailed and approves (migration 0062).

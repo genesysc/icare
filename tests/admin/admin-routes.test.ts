@@ -35,7 +35,7 @@ beforeEach(() => { sent.length = 0; });
 
 describe("admin portal API", () => {
   it("403s a signed-in non-admin on every route", async () => {
-    for (const [method, path] of [["GET", "/overview"], ["GET", "/members"], ["GET", "/access"], ["GET", "/applications"], ["POST", `/access/${ID}/decide`]]) {
+    for (const [method, path] of [["GET", "/overview"], ["GET", "/members"], ["GET", "/access"], ["GET", "/applications"], ["POST", `/access/${ID}/decide`], ["POST", `/members/${ID}/jobs-access`]]) {
       const r = await call(asMember(), path, { method, body: method === "POST" ? JSON.stringify({ approve: true }) : undefined });
       expect(r.status, path).toBe(403);
     }
@@ -74,5 +74,40 @@ describe("admin portal API", () => {
     expect((await call(db, "/access/not-an-id/decide", { method: "POST", body: JSON.stringify({ approve: true }) })).status).toBe(404);
     expect((await call(db, `/access/${ID}/decide`, { method: "POST", body: JSON.stringify({ approve: "yes" }) })).status).toBe(400);
     expect((await call(db, `/access/${ID}/decide`, { method: "POST", body: JSON.stringify({ approve: true }) })).status).toBe(404); // no such request
+  });
+
+  describe("give / remove jobs board access", () => {
+    const grantDb = (row: any, error: any = null) =>
+      asAdmin({ admin_set_jobs_access: () => ({ data: row ? [row] : [], error }) });
+    const post = (db: any, grant: unknown, id = ID) =>
+      call(db, `/members/${id}/jobs-access`, { method: "POST", body: JSON.stringify({ grant }) });
+    const base = { full_name: "Sam Lee", email: "sam@example.com", status: "approved", changed: true, had_request: false, profile_waived: true };
+
+    it("grants, emails once, and uses the 'opened for you' wording when they never asked", async () => {
+      let seen: any;
+      const db = asAdmin({ admin_set_jobs_access: (a) => { seen = a; return { data: [base], error: null }; } });
+      const j: any = await (await post(db, true)).json();
+      expect(seen).toEqual({ p_candidate_id: ID, p_grant: true });
+      expect(j).toMatchObject({ status: "approved", changed: true, emailed: true, profile_waived: true });
+      expect(sent).toHaveLength(1);
+      expect(sent[0].to).toBe("sam@example.com");
+    });
+
+    it("does not email when nothing changed, or when removing", async () => {
+      let j: any = await (await post(grantDb({ ...base, changed: false }), true)).json();
+      expect(j.emailed).toBe(false);
+      j = await (await post(grantDb({ ...base, status: "declined", profile_waived: false }), false)).json();
+      expect(j).toMatchObject({ status: "declined", emailed: false });
+      expect(sent).toHaveLength(0);
+    });
+
+    it("maps database errors and validates input", async () => {
+      expect((await post(grantDb(null, { code: "P0002", message: "x" }), true)).status).toBe(404);
+      expect((await post(grantDb(null, { code: "22023", message: "x" }), true)).status).toBe(409);
+      expect((await post(grantDb(null, { code: "XX000", message: "boom" }), true)).status).toBe(500);
+      expect((await post(grantDb(null), false)).status).toBe(404); // nothing to remove
+      expect((await post(grantDb(base), "yes")).status).toBe(400);
+      expect((await post(grantDb(base), true, "not-an-id")).status).toBe(404);
+    });
   });
 });

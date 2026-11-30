@@ -6306,3 +6306,15 @@ Employer outreach (phase 2) NOT built — needs the sender-address decision and
 Zoho API credentials; see §32. Also noted: main had advanced well past the
 Oct-19 checkout (228 jobs loaded earlier; sourcing tool; access-request flow).
 
+---
+
+## 2026-11-30 (later) — Admin: give jobs-board access without a finished profile
+
+Migration `0068_admin_grant_jobs_access` (applied via MCP, create-only):
+`profile_waived`/`granted_by` on `jobs_board_access`, `candidate_jobs_access()`
+= approved AND (finished profile OR waived), `admin_set_jobs_access()`.
+`POST /admin/api/members/:id/jobs-access {grant}`, Give/Remove access buttons
+in `/admin`, banner on `/jobs` for unfinished profiles, email wording variant,
+`onboarded` on `/sponsored-jobs/status`. Tests added (119 pass). See HANDOVER
+§32 update.
+
