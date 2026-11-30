@@ -85,6 +85,35 @@ admin.post("/access/:id/decide", async (c) => {
   return c.json({ status: row.status, changed: row.changed, emailed });
 });
 
+// Give a member jobs-board access even though their profile isn't finished, or
+// take it away (migration 0068). Granting emails the member only when it
+// actually changed something; the wording differs if they never asked.
+admin.post("/members/:id/jobs-access", async (c) => {
+  const id = c.req.param("id");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return c.json({ error: "Not found" }, 404);
+  const body = await c.req.json().catch(() => ({}));
+  if (typeof body.grant !== "boolean") return c.json({ error: "grant must be true or false" }, 400);
+
+  const { data, error } = await c.get("supabase").rpc("admin_set_jobs_access", {
+    p_candidate_id: id,
+    p_grant: body.grant,
+  });
+  if (error) {
+    if (error.code === "P0002") return c.json({ error: "No such member" }, 404);
+    if (error.code === "22023") return c.json({ error: "That account is closed" }, 409);
+    return c.json({ error: error.message }, 500);
+  }
+  const row = (data as Array<{ full_name: string; email: string; status: string; changed: boolean; had_request: boolean; profile_waived: boolean }> | null)?.[0];
+  if (!row) return c.json({ error: "This member has no jobs board access to remove" }, 404);
+
+  let emailed = false;
+  if (body.grant && row.changed && row.email) {
+    const { subject, html } = jobsAccessApprovedEmail(row.full_name, new URL(c.req.url).origin, row.had_request);
+    emailed = (await sendTransactionalEmail(c.env, row.email, subject, html)).sent;
+  }
+  return c.json({ status: row.status, changed: row.changed, emailed, profile_waived: row.profile_waived });
+});
+
 admin.get("/applications", async (c) => {
   const { data, error } = await c.get("supabase").rpc("admin_applications", { p_limit: 200 });
   if (error) return c.json({ error: error.message }, 500);

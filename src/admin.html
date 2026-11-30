@@ -47,6 +47,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 <section data-panel="members" hidden>
   <h2>Members</h2>
   <p><input type="search" id="q" placeholder="Search name or email" maxlength="100" aria-label="Search members"> <button id="qgo">Search</button></p>
+  <p class="note">"Give access" opens the jobs board for a member even if their profile isn't finished. They are emailed, and you can remove it again.</p>
   <p class="note" id="mcount"></p>
   <div class="tbl"><table id="mem"></table></div>
   <p><button class="ghost" id="prev">&larr; Newer</button> <button class="ghost" id="next">Older &rarr;</button></p>
@@ -106,14 +107,34 @@ async function loadOverview(){
   Object.keys(LABEL).forEach(function(k){var div=document.createElement("div");div.className="card";
     var b=document.createElement("b");b.textContent=o.overview[k];div.appendChild(b);div.appendChild(document.createTextNode(LABEL[k]));c.appendChild(div)})}
 
+function accessPill(st,onboarded){
+  if(st==="approved")return pill(onboarded?"Approved":"Approved · profile unfinished","ok");
+  if(st==="requested")return pill("Requested","wait");
+  if(st==="declined")return pill("Declined");
+  return ""}
+function actionBtn(label,cls,fn){var b=document.createElement("button");b.textContent=label;b.className=cls;b.onclick=function(){fn(b)};return b}
+// Give or remove jobs board access for one member (works even if their profile
+// isn't finished). Asks first: granting emails the member.
+async function setAccess(x,grant,btn,after){
+  var who=x.full_name||x.email;
+  var q=grant?("Give "+who+" access to the jobs board?"+(x.onboarding_done?"":" Their profile isn't finished, so the rest of iCare stays locked for them.")+" They will be emailed."):("Remove "+who+"'s access to the jobs board?");
+  if(!window.confirm(q))return;
+  btn.disabled=true;
+  var r=await api("/members/"+(x.id||x.candidate_id)+"/jobs-access",{method:"POST",body:JSON.stringify({grant:grant})});
+  if(r){say(r.changed?(grant?"Access given."+(r.emailed?" The member has been emailed.":" Email not sent: check the sender settings."):"Access removed."):"No change: nothing needed doing.",!!(r.changed&&grant&&!r.emailed))}
+  btn.disabled=false;if(after)after();else loadMembers()}
+
 var page=0,query="";
 async function loadMembers(){
   var m=await api("/members?q="+encodeURIComponent(query)+"&page="+page);if(!m)return;
   document.getElementById("mcount").textContent=m.total+" account"+(m.total===1?"":"s")+(query?' matching "'+query+'"':"");
-  fill("mem",["Name","Email","Phone","Town","Joined","Last active","Profile","Job board"],m.members.map(function(x){
+  fill("mem",["Name","Email","Phone","Town","Joined","Last active","Profile","Job board",""],m.members.map(function(x){
     var prof=x.role!=="candidate"?pill(x.role):x.onboarding_done?pill("Finished"+(x.is_published?", published":""),"ok"):pill("Step "+(x.onboarding_step==null?0:x.onboarding_step)+(x.completeness!=null?" · "+x.completeness+"%":""),"wait");
-    var acc=x.jobs_access==="approved"?pill("Approved","ok"):x.jobs_access==="requested"?pill("Requested","wait"):x.jobs_access==="declined"?pill("Declined"):"";
-    return[(x.full_name||"")+(x.status==="closed"?" (closed)":""),x.email,x.phone,x.town,d(x.created_at),d(x.last_active_at),prof,acc]}));
+    var acc=accessPill(x.jobs_access,x.onboarding_done);
+    var act="";
+    if(x.role==="candidate"&&x.status==="active"){
+      act=x.jobs_access==="approved"?actionBtn("Remove access","ghost",function(b){setAccess(x,false,b)}):actionBtn("Give access","alt",function(b){setAccess(x,true,b)})}
+    return[(x.full_name||"")+(x.status==="closed"?" (closed)":""),x.email,x.phone,x.town,d(x.created_at),d(x.last_active_at),prof,acc,act]}));
   document.getElementById("prev").disabled=page===0;
   document.getElementById("next").disabled=(page+1)*m.page_size>=m.total}
 document.getElementById("qgo").onclick=function(){query=document.getElementById("q").value.trim();page=0;loadMembers()};
@@ -134,7 +155,8 @@ async function loadAccess(){
     var de=document.createElement("button");de.textContent="Decline";de.className="ghost";
     var both=[ap,de];ap.onclick=function(){decide(x.candidate_id,true,both)};de.onclick=function(){decide(x.candidate_id,false,both)};
     if(x.status!=="approved")wrap.appendChild(ap);if(x.status==="requested")wrap.appendChild(de);
-    var st=x.status==="approved"?pill("Approved","ok"):x.status==="requested"?pill("Waiting","wait"):pill("Declined");
+    if(x.status==="approved")wrap.appendChild(actionBtn("Remove access","ghost",function(b){setAccess(x,false,b,loadAccess)}));
+    var st=x.status==="waiting"?"":x.status==="approved"?accessPill("approved",x.onboarding_done):x.status==="requested"?pill("Waiting","wait"):pill("Declined");
     return[x.full_name,x.email,x.town,d(x.requested_at),st,wrap]}))}
 
 async function loadApps(){

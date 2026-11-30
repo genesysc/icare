@@ -207,6 +207,11 @@
   }
   .tab-bar-dot.is-visible { display: block; }
 
+  .finish-profile {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+    background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 14px;
+  }
+  .finish-profile a { font-weight: 600; text-decoration: none; }
   .wrap { max-width: 760px; margin: 0 auto; padding: 8px 16px 96px; display: flex; flex-direction: column; gap: 20px; }
 
   .eyebrow { font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal-700); }
@@ -345,6 +350,11 @@
 </header>
 
 <main class="wrap">
+  <div class="finish-profile" data-finish-profile hidden>
+    <span>You can use the jobs board now. Finish your profile to unlock the rest of iCare.</span>
+    <a href="/onboarding">Finish your profile →</a>
+  </div>
+
   <section class="card locked" data-locked hidden>
     <p class="eyebrow">Jobs</p>
     <h2 data-locked-title>Create your profile to open the jobs board</h2>
@@ -885,6 +895,13 @@ function icareRequireAuth(signInPath) {
       if (s.status === 401) { icareClearSession(); icareRequireAuth(); return; }
       if (!s.ok) { lock("Couldn't load the jobs board", "Please check your connection and refresh the page.", "Refresh", "/jobs"); return; }
       if (!s.body.access) { showLocked(s.body.state); return; }
+      if (s.body.onboarded === false) {
+        // Access granted by iCare before the profile is finished: the other tabs
+        // assume a complete profile, so show a prompt instead of the tab bar.
+        document.querySelector("[data-finish-profile]").hidden = false;
+        startBoard(s.body);
+        return;
+      }
       document.querySelector("[data-tab-bar]").hidden = false;
       jget("/candidates/me/shortlists").then(function (r) {
         if (r.ok) {

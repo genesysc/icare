@@ -3256,3 +3256,25 @@ NO candidate personal data in the email (§1 #4: nothing identifying before
 shortlist + consent). `company_contacts` (0065/0066) already stores public
 business contacts that outreach can draw from.
 
+**Update 2026-11-30 — admin can give jobs-board access without a finished
+profile (migration `0068`, applied).** Founder request. The rule in
+`candidate_jobs_access()` is now: approved AND (finished profile OR
+`jobs_board_access.profile_waived`). `profile_waived` + `granted_by` are set
+only by `admin_set_jobs_access(member, grant)` (SECURITY DEFINER,
+`is_app_admin()` gated); a member can't set it (no client policies on the
+table, and `request_jobs_access()` still needs a finished profile).
+Portal: Members tab has **Give access / Remove access** per member (confirm
+box first; granting emails them, wording differs if they never asked); the
+Job board access tab has Remove access on approved rows; "Approved · profile
+unfinished" pill marks waived members. Removing sets status `declined`
+(kept as a record; no deletes), so a removed member later sees the "can't
+open the jobs board" message. A direct grant never triggers the info@
+request alert (that only claims rows in `requested`). For a member with an
+unfinished profile `/jobs` shows a "Finish your profile" banner instead of
+the tab bar (other tabs assume a complete profile); `/sponsored-jobs/status`
+now returns `onboarded`. Every job on the board today is an external-link
+job (183 open), so on-site apply isn't exercised. Verified: SQL as admin /
+the member / self-grant attempt (refused), closed + unknown accounts
+refused, existing approved members unaffected; `npm test` 119 pass;
+Playwright with mocked API. Not yet exercised with the admin's real sign-in.
+
