@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>iCare · Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=IBM+Plex+Mono&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#330072;--teal:#00A499;--lav:#F4F1F8;--ink:#1c1530;--bad:#b3261e}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 "Public Sans",system-ui,sans-serif;color:var(--ink);background:var(--lav)}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+h1,h2{font-family:Fraunces,serif;color:var(--purple);margin:.2em 0}
+section{background:#fff;border-radius:12px;padding:16px;margin:16px 0;box-shadow:0 1px 3px rgba(51,0,114,.12)}
+button{background:var(--purple);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:600 14px "Public Sans",sans-serif;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}button.alt{background:var(--teal)}button.ghost{background:#fff;color:var(--purple);border:1px solid #cdbfe3}
+input[type=search]{font:15px "Public Sans",sans-serif;padding:8px 10px;border:1px solid #cdbfe3;border-radius:8px;width:min(340px,100%)}
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+nav.tabs button{background:#fff;color:var(--purple);border:1px solid #cdbfe3}
+nav.tabs button[aria-selected=true]{background:var(--purple);color:#fff;border-color:var(--purple)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top}
+.tbl{overflow-x:auto}.pill{display:inline-block;padding:1px 8px;border-radius:99px;background:var(--lav);font-size:12px}
+.pill.ok{background:#dff5f3;color:#006e66}.pill.wait{background:#fff6e0;color:#6b4b00}
+.bad{color:var(--bad)}.note{font-size:13px;color:#5a4d78}#msg{margin:8px 0;font-weight:600;min-height:1.4em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:var(--lav);border-radius:10px;padding:12px}.card b{display:block;font:600 26px Fraunces,serif;color:var(--purple)}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>iCare admin</h1>
+<p class="note">Admin only. Member details are personal data: use them only to run iCare, and don't share this page.</p>
+<div id="msg" role="status"></div>
+
+<nav class="tabs" role="tablist" aria-label="Admin sections">
+  <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+  <button role="tab" data-tab="members" aria-selected="false">Members</button>
+  <button role="tab" data-tab="access" aria-selected="false">Job board access</button>
+  <button role="tab" data-tab="applications" aria-selected="false">Applications</button>
+  <button class="ghost" id="to-sourcing">Job sourcing &rarr;</button>
+</nav>
+
+<section data-panel="overview"><h2>Overview</h2><div class="cards" id="cards"></div></section>
+
+<section data-panel="members" hidden>
+  <h2>Members</h2>
+  <p><input type="search" id="q" placeholder="Search name or email" maxlength="100" aria-label="Search members"> <button id="qgo">Search</button></p>
+  <p class="note" id="mcount"></p>
+  <div class="tbl"><table id="mem"></table></div>
+  <p><button class="ghost" id="prev">&larr; Newer</button> <button class="ghost" id="next">Older &rarr;</button></p>
+</section>
+
+<section data-panel="access" hidden>
+  <h2>Job board access requests</h2>
+  <p class="note">Members with a finished profile ask for access; nothing opens until you approve. Approving emails the member.</p>
+  <div class="tbl"><table id="acc"></table></div>
+</section>
+
+<section data-panel="applications" hidden>
+  <h2>Job applications</h2>
+  <p class="note">Newest first. Applications are shown in date order only: no scores or ranking.</p>
+  <div class="tbl"><table id="apps"></table></div>
+</section>
+</main>
+<script>
+var API="/admin/api";
+function sess(){try{return JSON.parse(localStorage.getItem("icare_session")||"null")}catch(e){return null}}
+function say(t,bad){var m=document.getElementById("msg");m.textContent=t;m.className=bad?"bad":""}
+function signIn(){
+  try{localStorage.removeItem("icare_session")}catch(e){}
+  say("Your sign-in has expired. Taking you to sign in again.",true);
+  setTimeout(function(){location.href="/sign-in?next="+encodeURIComponent("/admin")},1500);
+}
+async function api(path,opt){
+  var s=sess();
+  if(!s||!s.access_token||(s.expires_at&&Date.now()>=s.expires_at*1000)){signIn();return null}
+  opt=opt||{};opt.headers={Authorization:"Bearer "+s.access_token,"Content-Type":"application/json"};
+  var r=await fetch(API+path,opt);var j=await r.json().catch(function(){return{}});
+  if(r.status===401){signIn();return null}
+  if(r.status===403){say("This page is for the iCare admin only.",true);return null}
+  if(!r.ok){say(j.error||("Error "+r.status),true);return null}
+  return j}
+function cell(tr,c,head){var e=document.createElement(head?"th":"td");
+  if(c instanceof Node)e.appendChild(c);else e.textContent=c==null?"":c;tr.appendChild(e)}
+function fill(id,head,rows){var t=document.getElementById(id);t.textContent="";
+  var h=document.createElement("tr");head.forEach(function(x){cell(h,x,true)});t.appendChild(h);
+  rows.forEach(function(r){var tr=document.createElement("tr");r.forEach(function(x){cell(tr,x)});t.appendChild(tr)});
+  if(!rows.length){var tr=document.createElement("tr");cell(tr,"Nothing yet");t.appendChild(tr)}}
+function d(iso){return iso?new Date(iso).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}):""}
+function pill(text,cls){var s=document.createElement("span");s.className="pill "+(cls||"");s.textContent=text;return s}
+
+var tabs=document.querySelectorAll("[data-tab]");var loaded={};
+tabs.forEach(function(b){b.onclick=function(){show(b.dataset.tab)}});
+function show(name){
+  tabs.forEach(function(b){b.setAttribute("aria-selected",b.dataset.tab===name?"true":"false")});
+  document.querySelectorAll("[data-panel]").forEach(function(p){p.hidden=p.dataset.panel!==name});
+  say("");loadTab(name)}
+function loadTab(n){({overview:loadOverview,members:loadMembers,access:loadAccess,applications:loadApps})[n]()}
+
+var LABEL={members:"Members",members_onboarded:"Finished profile",members_published:"Published profiles",access_requested:"Waiting for access",access_approved:"Access approved",access_declined:"Access declined",open_jobs:"Open jobs",applications_new:"New applications",waitlist:"Waitlist"};
+async function loadOverview(){
+  var o=await api("/overview");if(!o||!o.overview)return;
+  var c=document.getElementById("cards");c.textContent="";
+  Object.keys(LABEL).forEach(function(k){var div=document.createElement("div");div.className="card";
+    var b=document.createElement("b");b.textContent=o.overview[k];div.appendChild(b);div.appendChild(document.createTextNode(LABEL[k]));c.appendChild(div)})}
+
+var page=0,query="";
+async function loadMembers(){
+  var m=await api("/members?q="+encodeURIComponent(query)+"&page="+page);if(!m)return;
+  document.getElementById("mcount").textContent=m.total+" account"+(m.total===1?"":"s")+(query?' matching "'+query+'"':"");
+  fill("mem",["Name","Email","Phone","Town","Joined","Last active","Profile","Job board"],m.members.map(function(x){
+    var prof=x.role!=="candidate"?pill(x.role):x.onboarding_done?pill("Finished"+(x.is_published?", published":""),"ok"):pill("Step "+(x.onboarding_step==null?0:x.onboarding_step)+(x.completeness!=null?" · "+x.completeness+"%":""),"wait");
+    var acc=x.jobs_access==="approved"?pill("Approved","ok"):x.jobs_access==="requested"?pill("Requested","wait"):x.jobs_access==="declined"?pill("Declined"):"";
+    return[(x.full_name||"")+(x.status==="closed"?" (closed)":""),x.email,x.phone,x.town,d(x.created_at),d(x.last_active_at),prof,acc]}));
+  document.getElementById("prev").disabled=page===0;
+  document.getElementById("next").disabled=(page+1)*m.page_size>=m.total}
+document.getElementById("qgo").onclick=function(){query=document.getElementById("q").value.trim();page=0;loadMembers()};
+document.getElementById("q").onkeydown=function(e){if(e.key==="Enter")document.getElementById("qgo").onclick()};
+document.getElementById("prev").onclick=function(){if(page>0){page--;loadMembers()}};
+document.getElementById("next").onclick=function(){page++;loadMembers()};
+
+async function decide(id,approve,btns){
+  btns.forEach(function(b){b.disabled=true});
+  var r=await api("/access/"+id+"/decide",{method:"POST",body:JSON.stringify({approve:approve})});
+  if(r){say(r.changed?(approve?"Approved."+(r.emailed?" The member has been emailed.":" Email not sent: check the sender settings."):"Declined."):"No change: that request was already decided.",!!(r.changed&&approve&&!r.emailed))}
+  loadAccess()}
+async function loadAccess(){
+  var a=await api("/access");if(!a)return;
+  fill("acc",["Name","Email","Town","Asked","Status",""],a.requests.map(function(x){
+    var wrap=document.createElement("div");wrap.className="row-actions";
+    var ap=document.createElement("button");ap.textContent="Approve";ap.className="alt";
+    var de=document.createElement("button");de.textContent="Decline";de.className="ghost";
+    var both=[ap,de];ap.onclick=function(){decide(x.candidate_id,true,both)};de.onclick=function(){decide(x.candidate_id,false,both)};
+    if(x.status!=="approved")wrap.appendChild(ap);if(x.status==="requested")wrap.appendChild(de);
+    var st=x.status==="approved"?pill("Approved","ok"):x.status==="requested"?pill("Waiting","wait"):pill("Declined");
+    return[x.full_name,x.email,x.town,d(x.requested_at),st,wrap]}))}
+
+async function loadApps(){
+  var a=await api("/applications");if(!a)return;
+  fill("apps",["Applied","Job","Employer","Member","Email","Note","Status"],a.applications.map(function(x){
+    return[d(x.created_at),x.job_title,x.employer_name,x.full_name,x.email,x.note,x.status]}))}
+
+document.getElementById("to-sourcing").onclick=function(){location.href="/admin/sourcing"};
+loadOverview();
+</script>
+</body>
+</html>

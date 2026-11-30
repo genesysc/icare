@@ -6292,3 +6292,17 @@ fixes below are the security/broken-flow minimum only.
 - Sent via Sender transactional from hello@ (never info@). Tested local
   Postgres (null secret, eligibility, no double claim, release on failure)
   and `wrangler dev` with a mocked Supabase.
+
+---
+
+## 2026-11-30 — Admin portal phase 1 (HANDOVER.md §32)
+
+Founder asked whether an admin portal exists (only `/admin/sourcing` did) and
+for: members list, jobs-board access requests, and an employer-outreach email
+facility via Zoho. Built `/admin` (overview, members, access requests with
+approve/decline, applications) on migration `0067_admin_portal` (applied via
+MCP; create-only), `src/admin.ts`, `src/admin.html`, tests in `tests/admin/`.
+Employer outreach (phase 2) NOT built — needs the sender-address decision and
+Zoho API credentials; see §32. Also noted: main had advanced well past the
+Oct-19 checkout (228 jobs loaded earlier; sourcing tool; access-request flow).
+

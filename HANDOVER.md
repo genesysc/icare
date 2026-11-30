@@ -3213,3 +3213,46 @@ deterministic rules (src/sourcing/rules.ts) → auto-publish to `sponsored_jobs`
 email. Tests: `npm test` (vitest, tests/sourcing/). Runbook + pilot: `docs/SPONSOR_SOURCING.md`.
 Open: what £12.83 means (NLW is £12.71), legal sign-off on care-role wording, admin login email,
 `FIRECRAWL_API_KEY` secret, applying 0065, live Firecrawl calls unverified (mock-tested only).
+
+---
+
+## 32. Admin portal `/admin` — phase 1 built 2026-11-30 (migration `0067` applied)
+
+Founder asked for an admin panel: see members, see job-board access
+requests, and (next) a facility to email employers on behalf of iCare.
+
+**What already existed:** the `app_admins` allow-list + `is_app_admin()`
+(migration 0065, 1 admin row), the admin-only `/admin/sourcing` page, and
+jobs-board access requests handled only by emailed Approve/Decline links to
+info@ (§30). No members list, no applications view.
+
+**Phase 1 (this session):** `/admin` page (`src/admin.html`) + `/admin/api/*`
+(`src/admin.ts`). Tabs: Overview (counts), Members (search, 50/page: name,
+email, phone, town, joined, last active, profile progress, job-board
+access), Job board access (Approve/Decline in the portal; approving emails
+the member exactly like the emailed link; a double-click can't email twice),
+Applications (newest first, **no scores or ranking**, §1 #5). Link to
+`/admin/sourcing` and back. Gate: `adminOnly` (403 unless `is_app_admin()`),
+and every `admin_*` function in 0067 re-checks `is_app_admin()` (SECURITY
+DEFINER, fails closed). No service key. Tests: `tests/admin/`.
+Verified: SQL as the real admin (sees counts) vs an ordinary member and anon
+(refused); `npm test` 116 pass; Playwright with a mocked API (HTML in a
+member name renders as text, approve flow, 390px no overflow). **Not yet
+exercised on the live Worker with the admin's real sign-in.**
+
+**Phase 2, NOT built — employer outreach email:** admin enters a client
+email + company name (+ optional first name; generic greeting if absent),
+previews a branded email, sends it, and it is logged. Blocked on founder
+decisions: (1) sender address — the only Zoho mailbox is `info@icareltd.com`
+(EU data centre, `zoho.eu`); §2 says automated mail must never claim info@,
+but that rule exists because Sender.net was sending *as* info@ (DMARC/Gmail
+discard) — sending through Zoho itself is a different path, still the
+founder's call (or a dedicated alias); (2) Zoho Mail API OAuth credentials
+(self client: client id, secret, refresh token) set as Worker secrets —
+never in chat/repo; (3) wording. Compliance to build in: PECR (B2B emails to
+limited companies are allowed; sole traders/partnerships are individuals and
+need consent), clear sender identity + opt-out line, a suppression list, and
+NO candidate personal data in the email (§1 #4: nothing identifying before
+shortlist + consent). `company_contacts` (0065/0066) already stores public
+business contacts that outreach can draw from.
+

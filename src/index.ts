@@ -37,6 +37,8 @@ import sponsorCheckPage from "./sponsor-check.html";
 import sponsoredJobs from "./sponsored-jobs";
 import jobsBoardPage from "./jobs-board.html";
 import adminSourcingPage from "./admin-sourcing.html";
+import adminPage from "./admin.html";
+import adminApi from "./admin";
 import { sourcingAdmin } from "./sourcing-admin";
 import liveInCarersPage from "./live-in-carers.html";
 import liveInCarersSuccessPage from "./live-in-carers-success.html";
@@ -159,6 +161,9 @@ app.get("/jobs", (c) => c.html(jobsBoardPage));
 // every API call is gated by login + is_app_admin().
 app.get("/admin/sourcing", (c) => c.html(adminSourcingPage));
 app.route("/admin/sourcing/api", sourcingAdmin);
+// Admin portal (migration 0067): members, jobs-board access requests, applications.
+app.get("/admin", (c) => c.html(adminPage));
+app.route("/admin/api", adminApi);
 // Renamed from Home to Rounds, 2026-09-12 — redirect anything still
 // linking the old path (nothing left in this repo does, but an external
 // bookmark or the browser's own history might).
