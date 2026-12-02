@@ -62,7 +62,7 @@ coaching.post("/enrol", requireAuth, async (c) => {
       accepted_at: r.accepted_at,
       status: r.paid_at ? "paid" : "enrolled",
     },
-    pay: { stripe_url: payUrl(r.enrolment_id as string, r.email as string), reference: r.reference },
+    pay: { stripe_url: payUrl(r.enrolment_id as string, r.email as string, !!c.env.STRIPE_WEBHOOK_SECRET), reference: r.reference },
   });
 });
 
@@ -77,7 +77,7 @@ coaching.get("/me", requireAuth, async (c) => {
       accepted_at: r.accepted_at,
       paid_at: r.paid_at,
       consent_at: r.consent_at,
-      pay_stripe_url: r.paid_at ? null : payUrl(r.enrolment_id as string, r.email as string),
+      pay_stripe_url: r.paid_at ? null : payUrl(r.enrolment_id as string, r.email as string, !!c.env.STRIPE_WEBHOOK_SECRET),
     })),
   });
 });

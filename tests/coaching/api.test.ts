@@ -88,6 +88,19 @@ describe("POST /coaching/enrol", () => {
     expect(sent.length).toBe(1);
     expect(sent[0].to).toBe("ada@example.com");
   });
+  it("withholds the card link until the Stripe webhook secret is configured (payments would go unrecorded)", async () => {
+    setDb({ coaching_enroll: () => row() });
+    const noSecret = { ...env, STRIPE_WEBHOOK_SECRET: undefined } as any;
+    const a = new Hono<any>();
+    a.route("/coaching", coaching);
+    const r = await a.request("/coaching/enrol", { method: "POST", headers: { Authorization: "Bearer t" }, body: JSON.stringify({ accept: true }) }, noSecret);
+    const j: any = await r.json();
+    expect(j.pay.stripe_url).toBeNull();
+    expect(j.pay.reference).toBe("ICC-ABC234");
+    setDb({ coaching_my_enrolments: () => [row({ outcome: "ok", consent_token: null })] });
+    const m: any = await (await a.request("/coaching/me", { headers: { Authorization: "Bearer t" } }, noSecret)).json();
+    expect(m.enrolments[0].pay_stripe_url).toBeNull();
+  });
   it("does not email again for an existing enrolment", async () => {
     setDb({ coaching_enroll: () => row({ outcome: "existing" }) });
     await req("/enrol", { method: "POST", headers: { Authorization: "Bearer t" }, body: JSON.stringify({ accept: true }) });

@@ -66,9 +66,12 @@ label.check input{width:22px;height:22px;margin-top:2px;flex:none}
   <div id="unpaid">
     <h3>Pay by bank transfer</h3>
     <p>Use the bank details we gave you and put the reference above as the payment reference, so we can match your payment to you.</p>
+    <div id="cardblock" hidden>
     <h3>Or pay by card</h3>
     <p><a class="btn alt" id="stripe" href="#">Pay by card (£499)</a></p>
     <p class="muted" style="font-size:14px">At card checkout you will be asked to tick that you agree to the agreement and want your service to start now. Your service starts only once we have your payment and your confirmation.</p>
+    </div>
+    <p class="muted" style="font-size:14px">Your service starts only once we have your payment and you have confirmed you want it to begin.</p>
   </div>
   <div id="paid" hidden>
     <p><strong>We have recorded your payment.</strong> <span id="paidnote"></span></p>
@@ -96,7 +99,7 @@ function showPay(e){
   if(e.paid_at){el("unpaid").hidden=true;el("paid").hidden=false;
     if(e.consent_at){el("paidnote").textContent="You have confirmed you want your service to start.";el("viewdoc").hidden=false}
     else el("paidnote").textContent="Please check your email and click the confirmation link so we can start."}
-  else{el("stripe").href=e.pay_stripe_url||e.stripe_url||"#"}}
+  else{var u=e.pay_stripe_url||e.stripe_url||"";el("cardblock").hidden=!u;if(u)el("stripe").href=u}}
 async function init(){
   await loadTerms();
   var s=signedIn();

@@ -58,7 +58,12 @@ export function toAgreement(r: CoachingRow): AgreementData {
   };
 }
 
-export function payUrl(enrolmentId: string, email: string): string {
+// The card link is only offered once the Stripe webhook is configured
+// (STRIPE_WEBHOOK_SECRET): without it a card payment would go unrecorded and
+// unconfirmed, which is exactly the dispute this feature exists to prevent.
+// Bank transfer (with the payment reference) always works.
+export function payUrl(enrolmentId: string, email: string, webhookConfigured: boolean): string | null {
+  if (!webhookConfigured) return null;
   return `${STRIPE_PAYMENT_LINK}?client_reference_id=${encodeURIComponent(enrolmentId)}&prefilled_email=${encodeURIComponent(email)}`;
 }
 

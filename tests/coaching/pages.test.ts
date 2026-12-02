@@ -36,6 +36,11 @@ describe("enrol page", () => {
     expect(enrol.toLowerCase()).not.toContain("account number");
     expect(enrol).not.toMatch(/\b\d{2}-\d{2}-\d{2}\b/);
   });
+  it("hides the card block when the server gives no card link", () => {
+    expect(enrol).toContain('id="cardblock"');
+    expect(enrol).toContain("cardblock");
+    expect(enrol).toMatch(/el\("cardblock"\)\.hidden\s*=\s*!/);
+  });
   it("states coaching is separate from job-finding", () => {
     expect(enrol).toContain("separate service from");
   });

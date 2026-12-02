@@ -6335,3 +6335,14 @@ reminders. `/career-coaching` CTAs now go to the enrol step instead of Stripe.
 Tests: 194 pass. Pending founder: apply migration, Stripe webhook secret +
 Payment Link terms checkbox, solicitor review (wording + shared candidate
 account vs §1.1). Not built: bank-feed matching, clearing amount mismatches.
+
+## 2026-12-02 (later) — Sign-up coaching terms + go-live
+
+Founder clarified: agreement should happen at sign-up (membership + optional
+coaching terms in the same tick-box), admin manual trigger for non-Stripe
+payments. Done: reworded candidate sign-up box + `/terms`, terms version
+`2026-12-02-coaching`, OAuth sign-ups now record terms version (write-once
+`PATCH /auth/me`). Review (opus) found 4 Important issues, all fixed (see
+HANDOVER §33). Card button hidden until `STRIPE_WEBHOOK_SECRET` is set.
+Migration `0069` applied live. Tests 219 pass. Pending: Stripe webhook +
+secret, Payment Link terms checkbox/URL, solicitor review of all wording.

@@ -282,6 +282,8 @@ function icareClaimRef() {
 
 (function () {
   var TERMS_VERSION = "2026-08-26-draft";
+  // Candidate sign-up wording version (see src/terms-versions.ts, src/sign-in.html).
+  var CANDIDATE_TERMS_VERSION = "2026-12-02-coaching";
   var params = new URLSearchParams(window.location.search);
   var email = params.get("email") || "";
   var roleHint = params.get("role") === "employer" ? "employer" : "candidate";
@@ -305,6 +307,19 @@ function icareClaimRef() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ full_name: name }),
+    }).catch(function () {});
+  }
+
+  // An OAuth sign-up can't carry terms_version through `data` like the other
+  // sign-up paths, so record it here: the sign-up page already blocked the
+  // provider click until the Terms box (now including the coaching terms) was
+  // ticked. /auth/me's PATCH is write-once, so this never overwrites.
+  function recordTermsIfNeeded(role) {
+    if (flow !== "oauth-signup" || role !== "candidate") return Promise.resolve();
+    return icareAuthFetch("/auth/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ terms_version: CANDIDATE_TERMS_VERSION }),
     }).catch(function () {});
   }
 
@@ -346,7 +361,7 @@ function icareClaimRef() {
           });
         }
 
-        return backfillFullNameIfEmpty(meResult.body.account, meResult.body.user).then(redirectForCandidate);
+        return backfillFullNameIfEmpty(meResult.body.account, meResult.body.user).then(function () { return recordTermsIfNeeded(role); }).then(redirectForCandidate);
       })
       .catch(function () {
         if (onError) { onError(); return; }

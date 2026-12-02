@@ -3284,13 +3284,15 @@ Playwright with mocked API. Not yet exercised with the admin's real sign-in.
 
 ---
 
-## 33. Career Coaching service agreement — built 2026-12-02 (migration `0069` NOT yet applied)
+## 33. Career Coaching service agreement — built 2026-12-02 (migration `0069` applied live 2026-12-02)
 
 Founder wanted a per-customer record that iCare (Genesys Consultancy Ltd) and
 the buyer agreed the services and that no refund is given once resources are
 committed, to defend against scope disputes and "I got nothing" refund claims.
 Spec: `docs/superpowers/specs/2026-12-02-coaching-agreement-design.md`; plan:
 `docs/superpowers/plans/2026-12-02-coaching-agreement.md`.
+
+**Sign-up wording (founder, 2026-12-02).** The candidate sign-up Terms tick-box (`sign-in.html`) now also covers the optional paid Career Coaching: services as listed, no refund once delivered/resources committed (subject to legal rights), linked to `/career-coaching/terms`. Terms version `2026-12-02-coaching` (`src/terms-versions.ts`; employer sign-up unchanged at `2026-08-26-draft`). OAuth candidate sign-ups now record the version too (`PATCH /auth/me` accepts a write-once allow-listed `terms_version`, called from `verify.html`). `/terms` rewritten: finding work free; coaching an optional, separate paid service. This is still the founder's wording, DRAFT, pending solicitor review. The enrol page + start-now confirmation are KEPT: sign-up consent alone doesn't cover the per-purchase 14-day rule.
 
 **Flow.** Customer registers/signs in (existing iCare account) → `/career-coaching/enrol`
 shows the services + refund terms, they tick agree → record + email with payment
@@ -3333,8 +3335,10 @@ all handled (orphans + mismatches email the founder; a mismatch gets no final
 document). The 2-hourly cron (`news-ingest.ts`) sends 3-day "please confirm"
 reminders and retries missed final documents.
 
-**Founder to do (nothing is live until these):**
-1. Say when to apply migration `0069` to Supabase (`care-register`).
+**Go-live status (2026-12-02):** migration `0069` applied to the live project (verified: RLS on, no client policies, admin functions not callable by anon, secret-gated functions not callable by signed-in users). Bank transfer works immediately. The **card button is hidden until `STRIPE_WEBHOOK_SECRET` is set** (a card payment would otherwise go unrecorded); it appears automatically once the secret exists.
+
+**Founder to do:**
+1. (done) migration `0069`.
 2. `wrangler secret put STRIPE_WEBHOOK_SECRET`; add endpoint
    `https://icareltd.com/coaching/stripe-webhook` for `checkout.session.completed`.
 3. Edit the Stripe Payment Link: require the terms checkbox with the exact
