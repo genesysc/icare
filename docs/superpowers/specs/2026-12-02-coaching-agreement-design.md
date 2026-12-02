@@ -105,3 +105,35 @@ email layout, rate limiting on enrol (reuse existing patterns), tests in
 - Pay token never expires; terms version is pinned instead.
 - Final document is HTML (print-to-PDF), not a generated PDF file.
 - Orphan payments are recorded and flagged, not auto-refunded.
+
+## Revision: bank transfer is the main payment path
+Founder: customers already hold iCare's bank details and pay straight into the
+account, so many will never pass through a pay page or Stripe. Changes:
+
+- **Enrolment reference**: each enrolment gets a short code (`ICC-XXXXXX`),
+  shown on the enrol success page and in the agreement email: "Use this as your
+  payment reference." Bank details are NOT put on the site or in emails by this
+  feature (they already have them).
+- **Service starts only when BOTH are true: payment received AND start-now
+  consent recorded.** No resources are committed before consent.
+- **Mark as paid in `/admin`** (new action, migration `0069` adds columns):
+  founder picks the enrolment (search by name/email/reference), enters amount,
+  date, method (`bank_transfer|stripe|other`) and bank reference. Status becomes
+  `paid`. Unmatched/unknown-name transfers are handled by searching, not guessing.
+- **Consent step by email** (the common case for bank transfer): marking paid
+  emails the customer the agreement plus a "Confirm I want my service to start
+  now" button -> tokenised page with the two-sentence consent text (start now;
+  no cancellation/refund once delivered or resources committed). Click records
+  timestamp, IP, terms version, then sends the final document. Reminder email
+  after 3 days; `/admin` shows `paid, awaiting consent` so the founder knows not
+  to start.
+- **Stripe path unchanged**: Stripe's required checkbox counts as the consent;
+  the webhook sets paid + consent together and sends the final document.
+- **Final document** now also states payment method and reference, and the
+  consent source (`stripe_checkbox` or `email_confirmation`).
+- **Pay-link page** (`/career-coaching/pay`) becomes optional: only for people
+  who choose card/Stripe.
+- Extra columns: `reference`, `payment_method`, `payment_ref`, `amount_pennies`,
+  `paid_at`, `consent_at`, `consent_ip`, `consent_source`, `consent_token`.
+- Extra calls to check: reminder cadence (3 days), no automatic refund logic,
+  founder marks payments by hand (no bank feed integration).
