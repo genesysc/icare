@@ -52,6 +52,7 @@ import liveInSearchApi from "./live-in-search";
 import { scheduledNewsRefresh } from "./news-ingest";
 import { processSignupAlerts } from "./signup-alerts";
 import community from "./community";
+import coachingApi from "./coaching";
 
 type Bindings = {
   SUPABASE_URL: string;
@@ -59,6 +60,7 @@ type Bindings = {
   MEDIA: R2Bucket;
   UNSPLASH_ACCESS_KEY?: string;
   NEWS_INGEST_SECRET?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
   NEWSDATA_API_KEY?: string;
   SENDER_API_KEY?: string;
   FIRECRAWL_API_KEY?: string;
@@ -74,6 +76,7 @@ app.route("/waitlist", waitlist);
 app.route("/blog", blog);
 app.route("/news", news);
 app.route("/community", community);
+app.route("/coaching", coachingApi);
 app.route("/sponsors", sponsors);
 app.route("/sponsored-jobs", sponsoredJobs);
 
