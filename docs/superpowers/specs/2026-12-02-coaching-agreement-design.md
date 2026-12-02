@@ -137,3 +137,31 @@ account, so many will never pass through a pay page or Stripe. Changes:
   `paid_at`, `consent_at`, `consent_ip`, `consent_source`, `consent_token`.
 - Extra calls to check: reminder cadence (3 days), no automatic refund logic,
   founder marks payments by hand (no bank feed integration).
+
+## Revision: registration on the platform required
+Founder: customers must still register on the platform and agree to the
+services; the services are those already laid out on `/career-coaching`;
+iCare/Genesys does not sell employment and guarantees no jobs.
+
+- **Enrolment requires an iCare account** (existing `/sign-up`, Supabase auth,
+  Terms acceptance already recorded). `POST /coaching/enrol` is `requireAuth`;
+  the anonymous name/email form is replaced by a signed-in "Agree to the
+  Career Coaching Agreement" step. `coaching_enrolments.account_id` references
+  the account; name/email come from the account, not free text.
+  CTAs on `/career-coaching` -> sign-up/sign-in -> enrol step (return-to param).
+- **MY CALL (founder did not choose): use the existing candidate account**, not a
+  separate coaching account. Firewall rules, written into the agreement and
+  enforced in code review:
+  1. Registering and all job-finding features never depend on buying coaching.
+  2. Buying coaching never affects ranking, visibility, invites or badges
+     (HANDOVER §1.1, §1.2: no boost, ever). No code path may read
+     `coaching_enrolments` outside the coaching module and `/admin`.
+  3. Agreement states coaching is separate from job-finding and that no job,
+     interview, salary or sponsorship is promised.
+  4. Solicitor sign-off required before launch (Employment Agencies Act 1973
+     s6; Conduct Regs 2003 reg. 5). If solicitor objects, fall back to a
+     separate coaching-only account.
+- **Services Schedule**: copied verbatim from `src/career-coaching.html`
+  (included items + "Plus the extras", £499, instalments subject to approval,
+  disclaimer footer). Builder must not add or rephrase promises.
+- Supersedes earlier wording where the enrol page took name + email directly.
