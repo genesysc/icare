@@ -231,6 +231,8 @@ stop and ask the user — do not resolve it yourself.**
 | `src/live-in-alerts.ts` | **NEW 2026-10-20.** `enqueueLiveInAlerts()` (called on job create/edit) + `flushLiveInAlerts()` (rides the existing 2-hourly news cron). Secret-gated RPCs; no second secret. See §27 |
 | `src/emails/live-in-invite.ts` / `src/emails/live-in-alert.ts` | **NEW 2026-10-20.** Invite + matching-role emails. No client details in alerts; profile-page unsubscribe link. See §27 |
 | `src/live-in-carers.html` / `src/live-in-carers-success.html` / `src/live-in-profile.html` / `src/live-in-search.html` | **NEW 2026-10-20.** Registration (`/live-in-carers`), post-submit (`/live-in-carers/success`), carer manage page (`/live-in-profile`), employer search + detail (`/employers/live-in-search`, `/:id`). See §27 |
+| `src/coaching.ts` / `src/coaching-core.ts` / `src/coaching-terms.ts` / `src/coaching-document.ts` / `src/coaching-sweep.ts` / `src/stripe-signature.ts` | **NEW 2026-12-02.** Career Coaching service agreement, `/coaching/*` API. Terms text is versioned in `coaching-terms.ts` (services copied from `career-coaching.html`; a test fails if the page advertises something missing). See §33 |
+| `src/coaching-enrol.html` / `src/coaching-consent.html` / `src/coaching-agreement.html` / `src/emails/coaching-*.ts` | **NEW 2026-12-02.** `/career-coaching/enrol` (sign-in required; agree to services, get payment reference), `/career-coaching/confirm/:token` (confirm start-now), `/career-coaching/agreement` (printable final document); five emails. All `/career-coaching` CTAs now go to enrol, not Stripe. See §33 |
 | `src/html.d.ts` | Ambient module declaration so `tsc` accepts importing `.html` as a string |
 | `.github/workflows/deploy.yml` | CI: typecheck, `wrangler deploy` on push to `main` |
 | `PROGRESS.md` | Full session log — read for history/detail this doc doesn't cover |
@@ -3278,3 +3280,82 @@ the member / self-grant attempt (refused), closed + unknown accounts
 refused, existing approved members unaffected; `npm test` 119 pass;
 Playwright with mocked API. Not yet exercised with the admin's real sign-in.
 
+
+
+---
+
+## 33. Career Coaching service agreement — built 2026-12-02 (migration `0069` applied live 2026-12-02)
+
+Founder wanted a per-customer record that iCare (Genesys Consultancy Ltd) and
+the buyer agreed the services and that no refund is given once resources are
+committed, to defend against scope disputes and "I got nothing" refund claims.
+Spec: `docs/superpowers/specs/2026-12-02-coaching-agreement-design.md`; plan:
+`docs/superpowers/plans/2026-12-02-coaching-agreement.md`.
+
+**Sign-up wording (founder, 2026-12-02).** The candidate sign-up Terms tick-box (`sign-in.html`) now also covers the optional paid Career Coaching: services as listed, no refund once delivered/resources committed (subject to legal rights), linked to `/career-coaching/terms`. Terms version `2026-12-02-coaching` (`src/terms-versions.ts`; employer sign-up unchanged at `2026-08-26-draft`). OAuth candidate sign-ups now record the version too (`PATCH /auth/me` accepts a write-once allow-listed `terms_version`, called from `verify.html`). `/terms` rewritten: finding work free; coaching an optional, separate paid service. This is still the founder's wording, DRAFT, pending solicitor review. The enrol page + start-now confirmation are KEPT: sign-up consent alone doesn't cover the per-purchase 14-day rule.
+
+**Flow.** Customer registers/signs in (existing iCare account) → `/career-coaching/enrol`
+shows the services + refund terms, they tick agree → record + email with payment
+reference `ICC-XXXXXX` (bank details are NOT on the site/emails; customers
+already hold them) → they pay by **bank transfer** (main path) or the Stripe
+Payment Link (card; our enrolment id rides as `client_reference_id`) → **service
+starts only when payment is recorded AND the customer has confirmed "start now"**.
+Confirmation = Stripe's mandatory terms checkbox (card) or an emailed link
+(bank transfer; founder records the payment in `/admin` → Coaching, which
+emails them). Final document (agreement + consent + payment) is emailed to the
+customer and `info@` and viewable at `/career-coaching/agreement`.
+
+**Out-of-system payments** (cash, PayPal, pre-existing customers): `/admin` →
+Coaching → "Record a payment" for a registered member. They are emailed to sign
+in and tick agree + start-now themselves. Admin can never agree or consent for a
+customer. Non-members must sign up first.
+
+**Legal shape (solicitor sign-off REQUIRED before launch).** UK consumers get a
+14-day cancellation right (Consumer Contracts Regulations 2013) unless they
+expressly ask for the service to start and acknowledge losing it once delivered;
+without that it can stretch to 12 months. So the wording is a request-to-start +
+acknowledgement, not a blanket "no refunds". `COACHING_TERMS` v1 is a draft.
+
+**§1.1 firewall (candidates never charged).** MY CALL, founder did not choose
+between a shared candidate account and a separate coaching account: shared
+account, with rules — registering/job-finding never depends on buying coaching;
+coaching never affects ranking/visibility/invites/badges; only the coaching
+modules and `/admin` read `coaching_enrolments`; agreement says coaching is
+separate from job-finding. Solicitor must confirm (Employment Agencies Act 1973
+s6; Conduct Regs 2003 reg 5). Fallback if they object: separate coaching-only
+account. This does NOT authorise any candidate fee for job-finding.
+
+**Data/security.** Migration `0069`: `coaching_enrolments`, `coaching_orphan_payments`,
+RLS on, no client policies, SECURITY DEFINER functions only (customer =
+`auth.uid()`, admin = `is_app_admin()`, machine = shared `news_ingest_secret`).
+Verified on a scratch Postgres 16 with `tests/coaching/behaviour.sql` (48 checks).
+Stripe webhook `POST /coaching/stripe-webhook` verifies signature (5-min
+tolerance); replays, unknown references, repeat payments and wrong amounts are
+all handled (orphans + mismatches email the founder; a mismatch gets no final
+document). The 2-hourly cron (`news-ingest.ts`) sends 3-day "please confirm"
+reminders and retries missed final documents.
+
+**Go-live status (2026-12-02):** migration `0069` applied to the live project (verified: RLS on, no client policies, admin functions not callable by anon, secret-gated functions not callable by signed-in users). Bank transfer works immediately. The **card button is hidden until `STRIPE_WEBHOOK_SECRET` is set** (a card payment would otherwise go unrecorded); it appears automatically once the secret exists.
+
+**Founder to do:**
+1. (done) migration `0069`.
+2. `wrangler secret put STRIPE_WEBHOOK_SECRET`; add endpoint
+   `https://icareltd.com/coaching/stripe-webhook` for `checkout.session.completed`.
+3. Edit the Stripe Payment Link: require the terms checkbox with the exact
+   `startConsentText` and a terms URL of `/career-coaching/enrol`.
+4. Solicitor review of `COACHING_TERMS` v1 and the shared-account decision.
+**Consent token handling (review finding, fixed):** the customer's confirm-start
+token is never returned by admin or customer functions, so an admin cannot
+confirm on a customer's behalf; the Worker fetches it with the shared secret on
+an anonymous client (`coaching_token_for`) only to put it in the customer's email.
+A Stripe payment of an unexpected amount shows as "REVIEW" (not Active) with an
+"Accept amount" button.
+**Known gaps (deferred review minors):** a reminder or enrol email that fails is
+not retried and has no admin resend; orphan payments are only visible in the
+founder alert email; `coaching_enroll` trusts client-supplied terms version/IP;
+the consent flow shares `news_ingest_secret` (a dedicated secret would be safer);
+the final document omits the Stripe session id and consent IP; two simultaneous
+webhook deliveries can send a false orphan alert; a malformed
+`client_reference_id` makes Stripe retry; an expired browser token shows "link not
+found"; no bank feed (founder marks bank payments by hand); Stripe async methods
+are not handled (card-only link).

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Your Career Coaching agreement | iCare</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#330072;--navy-dk:#25004F;--teal:#00A499;--teal-dk:#00726B;--cream:#F4F1F8;--border:#D9D2E9;--body:#6B6280;--ink:#330072;--white:#fff;--bad:#B3261E}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:'Public Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--navy)}
+:focus-visible{outline:3px solid var(--teal);outline-offset:3px;border-radius:4px}
+header{background:var(--navy);color:#fff;padding:14px 20px}
+header a{color:#fff;text-decoration:none;font-weight:700}
+main{max-width:760px;margin:0 auto;padding:28px 20px 64px}
+h1{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:clamp(28px,5vw,40px);line-height:1.1;margin:8px 0 12px}
+h2{font-family:'Fraunces',Georgia,serif;font-size:22px;margin:28px 0 8px}
+h3{font-size:16px;margin:18px 0 6px}
+p{margin:0 0 14px}
+.card{background:var(--white);border:1px solid var(--border);border-radius:18px;padding:22px;margin:16px 0}
+.muted{color:var(--body)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 24px;border-radius:999px;font-weight:700;font-size:15px;border:1px solid transparent;cursor:pointer;text-decoration:none;background:var(--navy);color:#fff}
+.btn:hover{background:var(--navy-dk)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.alt{background:var(--teal);color:#06302d}
+.btn.ghost{background:transparent;color:var(--navy);border-color:var(--navy)}
+.ref{display:inline-block;background:var(--cream);border:1px dashed var(--navy);border-radius:10px;padding:8px 16px;font-size:22px;font-weight:700;letter-spacing:.04em}
+.terms{max-height:340px;overflow:auto;border:1px solid var(--border);border-radius:12px;padding:6px 18px;background:#fff}
+.terms ul{padding-left:20px;margin:6px 0 12px}
+label.check{display:flex;gap:12px;align-items:flex-start;margin:14px 0;font-weight:600;cursor:pointer}
+label.check input{width:22px;height:22px;margin-top:2px;flex:none}
+#msg{min-height:1.4em;margin:8px 0;font-weight:600}
+#msg.bad{color:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><a href="/career-coaching">&larr; iCare Career Coaching</a></header>
+<main>
+<h1>Your Career Coaching agreement</h1>
+<div id="msg" role="status"></div>
+<section id="signedout" hidden class="card"><p>Please sign in to see your agreement.</p><p><a class="btn alt" href="/sign-in?next=/career-coaching/agreement">Sign in</a></p></section>
+<section id="doc" hidden class="card"><div id="body"></div><p><button class="btn ghost" onclick="window.print()">Print or save as PDF</button></p></section>
+<script>
+var KEY="icare_session";
+function sess(){try{var s=JSON.parse(localStorage.getItem(KEY)||"null");return s&&s.access_token?s:null}catch(e){return null}}
+function icareIsSessionExpired(s){return !s||!s.expires_at||Date.now()>=s.expires_at*1000}
+function signedIn(){var s=sess();return s&&!icareIsSessionExpired(s)?s:null}
+function say(t,bad){var m=document.getElementById("msg");m.textContent=t||"";m.className=bad?"bad":""}
+function el(id){return document.getElementById(id)}
+async function init(){
+  var s=signedIn();if(!s){el("signedout").hidden=false;return}
+  var r=await fetch("/coaching/agreement",{headers:{Authorization:"Bearer "+s.access_token}});
+  if(r.status===401){try{localStorage.removeItem(KEY)}catch(e){}el("signedout").hidden=false;return}
+  if(r.status===404){say("Your agreement is available once your payment is recorded and you have confirmed you want your service to start. Please check your email.");return}
+  var j=await r.json();
+  // The server renders and escapes every value in this HTML.
+  el("body").innerHTML=j.html;el("doc").hidden=false}
+init();
+</script>
+</main>
+</body>
+</html>

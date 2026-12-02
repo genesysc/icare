@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { flushLiveIn } from "./live-in-alerts";
+import { flushCoaching } from "./coaching-sweep";
 import { processJobsAccessRequests } from "./jobs-access";
 
 // News feed cron ingestion — migration 0048/0049. Runs on
@@ -338,6 +339,15 @@ export async function scheduledNewsRefresh(_event: ScheduledController, env: Env
     if (liveIn.alerts || liveIn.interest) console.log(`[live-in] sent ${liveIn.alerts} alert(s), ${liveIn.interest} interest email(s)`);
   } catch (err) {
     console.error("[live-in-alerts] flush failed:", err instanceof Error ? err.message : err);
+  }
+
+  // Career Coaching agreements (migration 0069): 3-day "please confirm" reminders
+  // and any final documents whose email failed earlier.
+  try {
+    const coaching = await flushCoaching(env, secret, "https://icareltd.com");
+    if (coaching.reminders || coaching.finals) console.log(`[coaching] sent ${coaching.reminders} reminder(s), ${coaching.finals} final document(s)`);
+  } catch (err) {
+    console.error("[coaching] flush failed:", err instanceof Error ? err.message : err);
   }
 
   // Jobs-board access request emails: same safety-net idea (migration 0062).

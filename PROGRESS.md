@@ -6318,3 +6318,31 @@ in `/admin`, banner on `/jobs` for unfinished profiles, email wording variant,
 `onboarded` on `/sponsored-jobs/status`. Tests added (119 pass). See HANDOVER
 §32 update.
 
+
+
+---
+
+## 2026-12-02 — Career Coaching service agreement (HANDOVER.md §33)
+
+Founder asked for a document tying each Career Coaching buyer to the services
+and the no-refund-once-resources-committed term. Designed (brainstorming →
+spec → plan, in `docs/superpowers/`), then built TDD, inline. Built: migration
+`0069` (NOT applied to live; verified on scratch Postgres via
+`tests/coaching/behaviour.sql`), `/coaching/*` API incl. Stripe webhook with
+signature check, `/admin` → Coaching (mark paid; manual trigger for payments
+made outside the system), enrol/confirm/agreement pages, five emails, cron
+reminders. `/career-coaching` CTAs now go to the enrol step instead of Stripe.
+Tests: 194 pass. Pending founder: apply migration, Stripe webhook secret +
+Payment Link terms checkbox, solicitor review (wording + shared candidate
+account vs §1.1). Not built: bank-feed matching, clearing amount mismatches.
+
+## 2026-12-02 (later) — Sign-up coaching terms + go-live
+
+Founder clarified: agreement should happen at sign-up (membership + optional
+coaching terms in the same tick-box), admin manual trigger for non-Stripe
+payments. Done: reworded candidate sign-up box + `/terms`, terms version
+`2026-12-02-coaching`, OAuth sign-ups now record terms version (write-once
+`PATCH /auth/me`). Review (opus) found 4 Important issues, all fixed (see
+HANDOVER §33). Card button hidden until `STRIPE_WEBHOOK_SECRET` is set.
+Migration `0069` applied live. Tests 219 pass. Pending: Stripe webhook +
+secret, Payment Link terms checkbox/URL, solicitor review of all wording.

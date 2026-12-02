@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { KNOWN_SIGNUP_TERMS_VERSIONS } from "./terms-versions";
 import { requireAuth } from "./middleware";
 
 type Bindings = {
@@ -285,22 +286,35 @@ auth.get("/me", requireAuth, async (c) => {
 // account's own full_name is still empty, never overwrites a real one —
 // enforced here, not just trusted to the caller.
 auth.patch("/me", requireAuth, async (c) => {
-  const { full_name } = await c.req.json();
-  const trimmed = typeof full_name === "string" ? full_name.trim() : "";
-  if (!trimmed) return c.json({ error: "full_name is required" }, 400);
+  const body = await c.req.json().catch(() => ({}));
+  const trimmed = typeof body.full_name === "string" ? body.full_name.trim() : "";
+  const wantsTerms = body.terms_version !== undefined;
+  if (wantsTerms && !KNOWN_SIGNUP_TERMS_VERSIONS.includes(body.terms_version)) {
+    return c.json({ error: "unknown terms_version" }, 400);
+  }
+  if (!trimmed && !wantsTerms) return c.json({ error: "full_name or terms_version is required" }, 400);
 
   const supabase = c.get("supabase");
   const { data: existing, error: readError } = await supabase
     .from("accounts")
-    .select("full_name")
+    .select("full_name, terms_version")
     .eq("id", c.get("userId"))
     .single();
   if (readError) return c.json({ error: readError.message }, 500);
-  if (existing.full_name) return c.json({ status: "ok", account: existing });
+
+  // Both fields are write-once: they backfill what an OAuth sign-up couldn't
+  // carry through `data`, and never overwrite what is already recorded.
+  const patch: Record<string, string> = {};
+  if (trimmed && !existing.full_name) patch.full_name = trimmed;
+  if (wantsTerms && !existing.terms_version) {
+    patch.terms_version = body.terms_version;
+    patch.terms_accepted_at = new Date().toISOString();
+  }
+  if (Object.keys(patch).length === 0) return c.json({ status: "ok", account: existing });
 
   const { data: account, error } = await supabase
     .from("accounts")
-    .update({ full_name: trimmed })
+    .update(patch)
     .eq("id", c.get("userId"))
     .select("id, role, full_name, email, status")
     .single();

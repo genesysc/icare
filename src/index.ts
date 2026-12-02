@@ -8,6 +8,10 @@ import jobs from "./jobs";
 import waitlist from "./waitlist";
 import landingPage from "./landing.html";
 import careerCoachingPage from "./career-coaching.html";
+import { renderTermsPage } from "./coaching-terms";
+import coachingEnrolPage from "./coaching-enrol.html";
+import coachingConsentPage from "./coaching-consent.html";
+import coachingAgreementPage from "./coaching-agreement.html";
 import heroClinicianJpg from "./assets/hero-clinician.jpg";
 import careHandsJpg from "./assets/care-hands.jpg";
 import workforceCorridorJpg from "./assets/workforce-corridor.jpg";
@@ -52,6 +56,7 @@ import liveInSearchApi from "./live-in-search";
 import { scheduledNewsRefresh } from "./news-ingest";
 import { processSignupAlerts } from "./signup-alerts";
 import community from "./community";
+import coachingApi from "./coaching";
 
 type Bindings = {
   SUPABASE_URL: string;
@@ -59,6 +64,7 @@ type Bindings = {
   MEDIA: R2Bucket;
   UNSPLASH_ACCESS_KEY?: string;
   NEWS_INGEST_SECRET?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
   NEWSDATA_API_KEY?: string;
   SENDER_API_KEY?: string;
   FIRECRAWL_API_KEY?: string;
@@ -74,6 +80,7 @@ app.route("/waitlist", waitlist);
 app.route("/blog", blog);
 app.route("/news", news);
 app.route("/community", community);
+app.route("/coaching", coachingApi);
 app.route("/sponsors", sponsors);
 app.route("/sponsored-jobs", sponsoredJobs);
 
@@ -82,6 +89,10 @@ app.get("/", (c) => c.html(landingPage));
 // Career coaching + tailored support landing page (Genesys, separate from iCare).
 app.get("/career-coaching", (c) => c.html(careerCoachingPage));
 app.get("/coaching", (c) => c.html(careerCoachingPage));
+app.get("/career-coaching/terms", (c) => c.html(renderTermsPage()));
+app.get("/career-coaching/enrol", (c) => c.html(coachingEnrolPage));
+app.get("/career-coaching/confirm/:token", (c) => c.html(coachingConsentPage));
+app.get("/career-coaching/agreement", (c) => c.html(coachingAgreementPage));
 
 // /welcome only ever existed because `/` was still the pre-launch waitlist page
 // and there was nowhere with real Log in / Sign up entry points (2026-09-10).
