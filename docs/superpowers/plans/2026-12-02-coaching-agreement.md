@@ -28,6 +28,7 @@
 - Webhook with bad/missing signature or stale timestamp: 400, nothing written.
 - Payment with unknown `client_reference_id` (never enrolled): stored as orphan, founder emailed, webhook still 200.
 - Stripe amount ≠ 49900 pence: recorded but flagged `amount_mismatch`, no final document sent.
+- Manual trigger for an account already paid or never registered: rejected, no email. Customer opens the agree-and-start link signed in as a different account: refused, nothing recorded.
 - Admin marks the same enrolment paid twice: second call rejected, no second email.
 - Consent token used twice or guessed wrong: second use shows "already confirmed", wrong token 404 with no hint.
 - Customer re-enrols after terms bump to v2: new row for v2; v1 row untouched.
@@ -64,6 +65,7 @@
   - `admin_coaching_list(p_q text) returns table(...)` and `admin_coaching_mark_paid(p_id uuid, p_amount int, p_paid_on date, p_method text, p_ref text) returns table(account_email text, consent_token text, already_consented boolean, ok boolean)` — both start with `is_app_admin()` check (42501 'forbidden'); mark_paid refuses when already `paid`.
   - `coaching_stripe_paid(p_secret text, p_session_id text, p_client_ref text, p_email text, p_amount int, p_terms_accepted boolean) returns table(outcome text, account_email text, consent_token text, enrolment_id uuid)` — checks `app_secrets` `news_ingest_secret`; outcome in `paid_consented | paid_awaiting_consent | duplicate | orphan | amount_mismatch`.
   - `coaching_consent_lookup(p_token text)` and `coaching_confirm_consent(p_token text, p_ip text) returns table(outcome text, enrolment_id uuid)` — public (token is the credential); outcome `confirmed | already | not_paid | not_found`; confirm only when `paid_at` set.
+  - `admin_coaching_manual_trigger(p_account_id uuid, p_amount int, p_paid_on date, p_method text, p_ref text, p_note text) returns table(enrolment_id uuid, consent_token text, account_email text, account_name text)` — admin-only; creates (or reuses an unpaid) enrolment for the current terms version with `accepted_at` NULL, `status='paid'`, `created_by_admin`, `admin_note`; rejects if that account+version is already paid. `accepted_at`/`accepted_ip` are therefore nullable.
   - `coaching_claim_reminders(p_secret text)` returns paid-not-consented rows older than 3 days with `reminder_sent_at is null`, stamping `reminder_sent_at`; `coaching_claim_final(p_secret text)` returns rows with paid+consent and `final_sent_at is null`, stamping it.
 
 - [ ] **Step 1:** Write `migration.test.ts` asserting the file text: contains `enable row level security` for both tables, no `drop `/`delete from`, every function has `security definer` and `set search_path = public`, admin functions contain `is_app_admin()`, secret functions contain `app_secrets` and `news_ingest_secret`, no `create policy` on the tables.
@@ -80,7 +82,7 @@
 
 **Interfaces:**
 - Consumes: `COACHING_TERMS`, `renderTermsHtml` (Task 1).
-- Produces: `renderAgreementDocument(d: AgreementData): string` where `AgreementData = { name: string; email: string; reference: string; termsVersion: string; acceptedAt: string; acceptedIp: string; paidAt?: string; amountPennies?: number; paymentMethod?: string; paymentRef?: string; consentAt?: string; consentSource?: "stripe_checkbox" | "email_confirmation" }` (all dynamic values HTML-escaped; unset payment/consent render "pending"); `coachingAgreementEmail(d, siteUrl): {subject, html}` (includes reference "use as your payment reference", no bank details); `coachingConfirmRequestEmail(d, confirmUrl): {subject, html}`; `coachingFinalEmail(d): {subject, html}`.
+- Produces: `renderAgreementDocument(d: AgreementData): string` where `AgreementData = { name: string; email: string; reference: string; termsVersion: string; acceptedAt: string; acceptedIp: string; paidAt?: string; amountPennies?: number; paymentMethod?: string; paymentRef?: string; consentAt?: string; consentSource?: "stripe_checkbox" | "email_confirmation" }` (all dynamic values HTML-escaped; unset payment/consent render "pending"); `coachingAgreementEmail(d, siteUrl): {subject, html}` (includes reference "use as your payment reference", no bank details); `coachingConfirmRequestEmail(d, confirmUrl): {subject, html}`; `coachingFinalEmail(d): {subject, html}`; `coachingAgreeAndStartEmail(d, confirmUrl): {subject, html}` (for paid-outside customers: asks them to sign in, agree to the services schedule and confirm start).
 
 - [ ] **Step 1:** Tests: document escapes `<script>` in `name`; shows "pending" when payment/consent unset; final email includes amount "£499.00", consent source and reference; agreement email contains reference and does NOT contain "sort code" / "account number"; confirm email contains the exact `startConsentText` and the URL.
 - [ ] **Step 2:** Run; expect FAIL.
@@ -117,9 +119,9 @@
 
 **Interfaces:**
 - Consumes: `admin_coaching_list`, `admin_coaching_mark_paid` (Task 2), `coachingConfirmRequestEmail`/`coachingFinalEmail` (Task 3).
-- Produces: `GET /admin/api/coaching?q=` → `{ enrolments }` (each with derived `phase`: `enrolled | paid_awaiting_consent | active`); `POST /admin/api/coaching/:id/mark-paid` body `{ amount_pennies: int>0, paid_on: YYYY-MM-DD, method: "bank_transfer"|"other", ref?: string }` → on success emails confirm request (or final document if already consented).
+- Produces: `POST /admin/api/coaching/manual-trigger` body `{ account_id: uuid, amount_pennies: int>0, paid_on: YYYY-MM-DD, method: "bank_transfer"|"cash"|"paypal"|"other", ref?: string, note?: string }` → creates the paid-not-agreed record and emails `coachingAgreeAndStartEmail` (Task 3) with a link to `/career-coaching/confirm/:token`; `phase` gains `paid_outside_awaiting_agreement`. `GET /admin/api/coaching?q=` → `{ enrolments }` (each with derived `phase`: `enrolled | paid_awaiting_consent | active`); `POST /admin/api/coaching/:id/mark-paid` body `{ amount_pennies: int>0, paid_on: YYYY-MM-DD, method: "bank_transfer"|"other", ref?: string }` → on success emails confirm request (or final document if already consented).
 
-- [ ] **Step 1:** Tests: non-admin 403 on both routes; bad id 404; invalid amount/date/method 400; second mark-paid → 409 and no email; success sends exactly one confirm-request email.
+- [ ] **Step 1:** Tests: manual-trigger rejects non-admin (403), unknown account (404), invalid amount/date/method (400), already-paid account+version (409, no email); success creates one record and sends exactly one agree-and-start email; consent page flow for such a record requires the signed-in account to match `account_id` and records BOTH `accepted_at` and `consent_at` only when both boxes are ticked (`POST /coaching/consent/:token` body `{ accept: true, start_now: true }` for these records), sending the final document afterwards. Non-admin 403 on both original routes; bad id 404; invalid amount/date/method 400; second mark-paid → 409 and no email; success sends exactly one confirm-request email.
 - [ ] **Step 2:** Run; expect FAIL.
 - [ ] **Step 3:** Implement routes (mirror `access/:id/decide` style) and an "Coaching" tab in `admin.html` showing reference, name, status, phase badge ("paid, awaiting consent" highlighted) and a Mark paid form.
 - [ ] **Step 4:** Run `npx vitest run`; expect PASS.
@@ -134,7 +136,7 @@
 
 **Interfaces:**
 - Consumes: Task 4 routes. `coaching-enrol.html`: if no session → redirect to `/sign-in?next=/career-coaching/enrol` (reuse `src/auth-client.js` copy-paste convention, including `icareIsSessionExpired`); signed in → shows services schedule (from `renderTermsHtml` embedded at build is NOT possible, so the page fetches `GET /coaching/terms`, a public JSON endpoint added in Task 4 returning `COACHING_TERMS`), tick-box, then on agree shows reference, "Pay by bank transfer — use this reference" and "Pay by card" button; returning enrolled users see status, reference and pay options immediately (covers paying weeks later).
-- `coaching-consent.html` shows `startConsentText` and a Confirm button; `coaching-agreement.html` is a print-friendly view of the final document for a signed-in owner.
+- `coaching-consent.html` shows `startConsentText` and a Confirm button (for admin-triggered records it first requires sign-in as the matching account and shows the services schedule with two required tick-boxes: agree to services, start now); `coaching-agreement.html` is a print-friendly view of the final document for a signed-in owner.
 
 - [ ] **Step 1:** Tests read the HTML files: no remaining `buy.stripe.com` href in `career-coaching.html`; enrol page contains the exact `startConsentText`-free acceptance text from terms and a `GET /coaching/me` call; consent page contains the confirm text; none of the pages contain hard-coded bank details.
 - [ ] **Step 2:** Run; expect FAIL.

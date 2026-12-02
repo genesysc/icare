@@ -165,3 +165,18 @@ iCare/Genesys does not sell employment and guarantees no jobs.
   (included items + "Plus the extras", £499, instalments subject to approval,
   disclaimer footer). Builder must not add or rephrase promises.
 - Supersedes earlier wording where the enrol page took name + email directly.
+
+## Revision: manual trigger for payments made outside the system
+Founder: admin portal should be able to trigger the agreement for customers who
+paid outside our tracked flow (cash, PayPal, pre-existing customers, paid
+without enrolling).
+- `/admin` -> Coaching: "Record payment received outside the system" for a
+  registered member: amount, date, method (`bank_transfer|cash|paypal|other`),
+  reference, note. Creates a paid record with `accepted_at` NULL.
+- Admin can never tick agreement or consent for the customer. Customer gets an
+  email -> signs in -> must be the same account -> ticks (1) agree to services
+  and refund terms, (2) start now. Only then are acceptance + consent recorded
+  and the final document sent. Phase shown in admin:
+  `paid_outside_awaiting_agreement`. Existing 3-day reminder applies.
+- MY CALL: only existing members; non-members are sent to `/sign-up` first
+  (agreement needs an account). Audit: `created_by_admin`, `admin_note`.
