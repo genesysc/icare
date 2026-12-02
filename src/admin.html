@@ -39,6 +39,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   <button role="tab" data-tab="members" aria-selected="false">Members</button>
   <button role="tab" data-tab="access" aria-selected="false">Job board access</button>
   <button role="tab" data-tab="applications" aria-selected="false">Applications</button>
+  <button role="tab" data-tab="coaching" aria-selected="false">Coaching</button>
   <button class="ghost" id="to-sourcing">Job sourcing &rarr;</button>
 </nav>
 
@@ -63,6 +64,27 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   <h2>Job applications</h2>
   <p class="note">Newest first. Applications are shown in date order only: no scores or ranking.</p>
   <div class="tbl"><table id="apps"></table></div>
+</section>
+<section data-panel="coaching" hidden>
+  <h2>Career Coaching agreements</h2>
+  <p class="note">Customers agree to the services when they register and enrol. Record their payment here and they are emailed to confirm they want the service to start. <strong>Do not start a service until the status says "Active"</strong> (paid and confirmed). You can never agree on a customer's behalf.</p>
+  <p><input type="search" id="cq" placeholder="Search name, email or reference" maxlength="100" aria-label="Search coaching enrolments"> <button id="cqgo">Search</button></p>
+  <div class="tbl"><table id="coach"></table></div>
+
+  <h3>Record a payment</h3>
+  <p class="note" id="paytarget">Choose "Mark paid" on a row above, or find a member below for a payment made outside the system (cash, PayPal, before this page existed).</p>
+  <p><input type="search" id="cmq" placeholder="Find a member by name or email" maxlength="100" aria-label="Find a member"> <button id="cmgo">Find</button></p>
+  <div class="tbl"><table id="cmem"></table></div>
+  <p>
+    <label>Amount (£) <input type="number" id="payamt" min="1" step="0.01" value="499" style="width:7em"></label>
+    <label>Date received <input type="date" id="paydate"></label>
+    <label>Method <select id="paymethod"><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="paypal">PayPal</option><option value="other">Other</option></select></label>
+  </p>
+  <p>
+    <label>Bank / payment reference <input type="text" id="payref" maxlength="100"></label>
+    <label>Note <input type="text" id="paynote" maxlength="500" style="width:18em"></label>
+    <button id="paygo" class="alt" disabled>Record payment and email customer</button>
+  </p>
 </section>
 </main>
 <script>
@@ -98,7 +120,7 @@ function show(name){
   tabs.forEach(function(b){b.setAttribute("aria-selected",b.dataset.tab===name?"true":"false")});
   document.querySelectorAll("[data-panel]").forEach(function(p){p.hidden=p.dataset.panel!==name});
   say("");loadTab(name)}
-function loadTab(n){({overview:loadOverview,members:loadMembers,access:loadAccess,applications:loadApps})[n]()}
+function loadTab(n){({overview:loadOverview,members:loadMembers,access:loadAccess,applications:loadApps,coaching:loadCoaching})[n]()}
 
 var LABEL={members:"Members",members_onboarded:"Finished profile",members_published:"Published profiles",access_requested:"Waiting for access",access_approved:"Access approved",access_declined:"Access declined",open_jobs:"Open jobs",applications_new:"New applications",waitlist:"Waitlist"};
 async function loadOverview(){
@@ -163,6 +185,40 @@ async function loadApps(){
   var a=await api("/applications");if(!a)return;
   fill("apps",["Applied","Job","Employer","Member","Email","Note","Status"],a.applications.map(function(x){
     return[d(x.created_at),x.job_title,x.employer_name,x.full_name,x.email,x.note,x.status]}))}
+
+var PHASE={enrolled:["Agreed, not paid",""],paid_awaiting_consent:["Paid, awaiting their confirmation","wait"],paid_outside_awaiting_agreement:["Paid outside system, awaiting their agreement","wait"],active:["Active: paid and confirmed","ok"]};
+var payTarget=null;
+function setTarget(t){payTarget=t;document.getElementById("paytarget").textContent=t?("Recording a payment for: "+t.label):"Choose a row or find a member below.";document.getElementById("paygo").disabled=!t}
+async function loadCoaching(){
+  var q=document.getElementById("cq").value.trim();
+  var c=await api("/coaching?q="+encodeURIComponent(q));if(!c)return;
+  fill("coach",["Reference","Name","Email","Agreed","Paid","Consent","Status",""],c.enrolments.map(function(x){
+    var ph=PHASE[x.phase]||[x.phase,""];
+    var act="";
+    if(x.status==="enrolled")act=actionBtn("Mark paid","alt",function(){setTarget({kind:"enrolment",id:x.id,label:x.full_name+" ("+x.reference+")"});document.getElementById("payamt").focus()});
+    var paid=x.paid_at?((x.amount_pennies/100).toFixed(2)+" "+x.payment_method+" "+d(x.paid_at).split(",")[0]+(x.amount_mismatch?" (AMOUNT MISMATCH: review)":"")):"";
+    return[x.reference,x.full_name,x.email,d(x.accepted_at),paid,x.consent_at?d(x.consent_at)+" · "+x.consent_source:"",pill(ph[0],ph[1]),act]}))}
+document.getElementById("cqgo").onclick=loadCoaching;
+document.getElementById("cq").onkeydown=function(e){if(e.key==="Enter")loadCoaching()};
+document.getElementById("cmgo").onclick=async function(){
+  var q=document.getElementById("cmq").value.trim();if(!q)return;
+  var m=await api("/members?q="+encodeURIComponent(q));if(!m)return;
+  fill("cmem",["Name","Email",""],m.members.filter(function(x){return x.status==="active"}).map(function(x){
+    return[x.full_name,x.email,actionBtn("Use","alt",function(){setTarget({kind:"member",id:x.id,label:x.full_name+" ("+x.email+")"})})]}))};
+document.getElementById("paydate").value=new Date().toISOString().slice(0,10);
+document.getElementById("paygo").onclick=async function(){
+  if(!payTarget)return;
+  var pounds=parseFloat(document.getElementById("payamt").value);
+  var pence=Math.round(pounds*100);
+  if(!(pence>0)){say("Enter the amount received.",true);return}
+  var body={amount_pennies:pence,paid_on:document.getElementById("paydate").value,method:document.getElementById("paymethod").value,ref:document.getElementById("payref").value,note:document.getElementById("paynote").value};
+  if(!window.confirm("Record £"+(pence/100).toFixed(2)+" received from "+payTarget.label+"? They will be emailed and must confirm before the service starts."))return;
+  var btn=this;btn.disabled=true;
+  var r;
+  if(payTarget.kind==="enrolment")r=await api("/coaching/"+payTarget.id+"/mark-paid",{method:"POST",body:JSON.stringify(body)});
+  else{body.account_id=payTarget.id;r=await api("/coaching/manual-trigger",{method:"POST",body:JSON.stringify(body)})}
+  if(r){say("Payment recorded."+(r.emailed?" The customer has been emailed.":" Email NOT sent: contact them yourself."),!r.emailed);setTarget(null);loadCoaching()}
+  else btn.disabled=false};
 
 document.getElementById("to-sourcing").onclick=function(){location.href="/admin/sourcing"};
 loadOverview();

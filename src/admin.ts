@@ -4,6 +4,10 @@ import { requireAuth } from "./middleware";
 import { adminOnly } from "./sourcing-admin";
 import { sendTransactionalEmail } from "./email";
 import { jobsAccessApprovedEmail } from "./emails/jobs-access";
+import { COACHING_TERMS_VERSION } from "./coaching-terms";
+import { coachingAgreeAndStartEmail } from "./emails/coaching-agree-and-start";
+import { coachingConfirmRequestEmail } from "./emails/coaching-confirm-request";
+import { confirmUrl, one, toAgreement, type CoachingRow } from "./coaching-core";
 
 // Admin portal (/admin), phase 1 — migration 0067. Everything runs as the
 // signed-in admin with the publishable key: each admin_* database function
@@ -118,6 +122,80 @@ admin.get("/applications", async (c) => {
   const { data, error } = await c.get("supabase").rpc("admin_applications", { p_limit: 200 });
   if (error) return c.json({ error: error.message }, 500);
   return c.json({ applications: data || [] });
+});
+
+// ---- Career Coaching agreement (migration 0069) ---------------------------
+// Admin can record a payment but can NEVER tick agreement or consent for the
+// customer: they are emailed a link and must do that themselves.
+
+const UUID = /^[0-9a-f-]{36}$/i;
+const COACHING_METHODS = ["bank_transfer", "cash", "paypal", "other"];
+
+function parsePayment(body: any): { ok: true; amount: number; paidOn: string; method: string; ref: string; note: string } | { ok: false; error: string } {
+  const amount = body?.amount_pennies;
+  if (!Number.isInteger(amount) || amount <= 0 || amount > 10_000_000) return { ok: false, error: "amount_pennies must be a whole number of pence above 0" };
+  const paidOn = body?.paid_on;
+  const when = typeof paidOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(paidOn) ? new Date(paidOn + "T00:00:00Z") : null;
+  if (!when || Number.isNaN(when.getTime()) || when.toISOString().slice(0, 10) !== paidOn) return { ok: false, error: "paid_on must be a real date (YYYY-MM-DD)" };
+  if (when.getTime() > Date.now() + 86_400_000) return { ok: false, error: "paid_on cannot be in the future" };
+  if (!COACHING_METHODS.includes(body?.method)) return { ok: false, error: "method must be bank_transfer, cash, paypal or other" };
+  const ref = typeof body?.ref === "string" ? body.ref.trim().slice(0, 100) : "";
+  const note = typeof body?.note === "string" ? body.note.trim().slice(0, 500) : "";
+  return { ok: true, amount, paidOn, method: body.method, ref, note };
+}
+
+admin.get("/coaching", async (c) => {
+  const q = (c.req.query("q") || "").trim().slice(0, 100);
+  const { data, error } = await c.get("supabase").rpc("admin_coaching_list", { p_q: q || null });
+  if (error) return c.json({ error: error.message }, 500);
+  return c.json({ enrolments: data || [] });
+});
+
+// An enrolled customer paid by bank transfer (or similar): record it, then ask
+// them to confirm they want the service to start. Service starts only once
+// both are recorded.
+admin.post("/coaching/:id/mark-paid", async (c) => {
+  const id = c.req.param("id");
+  if (!UUID.test(id)) return c.json({ error: "Not found" }, 404);
+  const p = parsePayment(await c.req.json().catch(() => ({})));
+  if (!p.ok) return c.json({ error: p.error }, 400);
+
+  const { data, error } = await c.get("supabase").rpc("admin_coaching_mark_paid", {
+    p_id: id, p_amount: p.amount, p_paid_on: p.paidOn, p_method: p.method, p_ref: p.ref,
+  });
+  if (error) return c.json({ error: error.message }, 500);
+  const r = one<CoachingRow>(data);
+  if (!r || r.outcome === "not_found") return c.json({ error: "Not found" }, 404);
+  if (r.outcome === "already_paid") return c.json({ error: "This enrolment is already marked as paid" }, 409);
+
+  const { subject, html } = coachingConfirmRequestEmail(toAgreement(r), confirmUrl(r.consent_token as string));
+  const emailed = (await sendTransactionalEmail(c.env, r.email as string, subject, html)).sent;
+  return c.json({ status: "paid", emailed });
+});
+
+// Payment received outside the normal flow (cash, PayPal, before this system
+// existed, never enrolled). Creates the paid record and emails the customer to
+// sign in and agree. Members only: the agreement needs an iCare account.
+admin.post("/coaching/manual-trigger", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  if (typeof body.account_id !== "string" || !UUID.test(body.account_id)) return c.json({ error: "account_id must be a member id" }, 400);
+  const p = parsePayment(body);
+  if (!p.ok) return c.json({ error: p.error }, 400);
+
+  const { data, error } = await c.get("supabase").rpc("admin_coaching_manual_trigger", {
+    p_account_id: body.account_id, p_terms_version: COACHING_TERMS_VERSION, p_amount: p.amount,
+    p_paid_on: p.paidOn, p_method: p.method, p_ref: p.ref, p_note: p.note,
+  });
+  if (error) return c.json({ error: error.message }, 500);
+  const r = one<CoachingRow>(data);
+  if (!r || r.outcome === "no_account") return c.json({ error: "That person has no iCare account yet: ask them to sign up first" }, 404);
+  if (r.outcome === "already_paid") return c.json({ error: "This customer is already marked as paid" }, 409);
+
+  const a = toAgreement(r);
+  const url = confirmUrl(r.consent_token as string);
+  const { subject, html } = r.accepted_at ? coachingConfirmRequestEmail(a, url) : coachingAgreeAndStartEmail(a, url);
+  const emailed = (await sendTransactionalEmail(c.env, r.email as string, subject, html)).sent;
+  return c.json({ status: "paid", needs_agreement: !r.accepted_at, emailed });
 });
 
 export default admin;
