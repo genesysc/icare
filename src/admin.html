@@ -186,7 +186,7 @@ async function loadApps(){
   fill("apps",["Applied","Job","Employer","Member","Email","Note","Status"],a.applications.map(function(x){
     return[d(x.created_at),x.job_title,x.employer_name,x.full_name,x.email,x.note,x.status]}))}
 
-var PHASE={enrolled:["Agreed, not paid",""],paid_awaiting_consent:["Paid, awaiting their confirmation","wait"],paid_outside_awaiting_agreement:["Paid outside system, awaiting their agreement","wait"],active:["Active: paid and confirmed","ok"]};
+var PHASE={enrolled:["Agreed, not paid",""],paid_awaiting_consent:["Paid, awaiting their confirmation","wait"],paid_outside_awaiting_agreement:["Paid outside system, awaiting their agreement","wait"],active:["Active: paid and confirmed","ok"],mismatch_review:["REVIEW: Stripe amount was not £499","wait"]};
 var payTarget=null;
 function setTarget(t){payTarget=t;document.getElementById("paytarget").textContent=t?("Recording a payment for: "+t.label):"Choose a row or find a member below.";document.getElementById("paygo").disabled=!t}
 async function loadCoaching(){
@@ -195,6 +195,10 @@ async function loadCoaching(){
   fill("coach",["Reference","Name","Email","Agreed","Paid","Consent","Status",""],c.enrolments.map(function(x){
     var ph=PHASE[x.phase]||[x.phase,""];
     var act="";
+    if(x.phase==="mismatch_review")act=actionBtn("Accept amount","alt",async function(b){
+      if(!window.confirm("Accept this payment of £"+(x.amount_pennies/100).toFixed(2)+" for "+x.full_name+"? The customer will be emailed."))return;
+      b.disabled=true;var r=await api("/coaching/"+x.id+"/resolve-mismatch",{method:"POST",body:"{}"});
+      if(r)say("Accepted."+(r.emailed?" The customer has been emailed.":" Email NOT sent: contact them yourself."),!r.emailed);loadCoaching()});
     if(x.status==="enrolled")act=actionBtn("Mark paid","alt",function(){setTarget({kind:"enrolment",id:x.id,label:x.full_name+" ("+x.reference+")"});document.getElementById("payamt").focus()});
     var paid=x.paid_at?((x.amount_pennies/100).toFixed(2)+" "+x.payment_method+" "+d(x.paid_at).split(",")[0]+(x.amount_mismatch?" (AMOUNT MISMATCH: review)":"")):"";
     return[x.reference,x.full_name,x.email,d(x.accepted_at),paid,x.consent_at?d(x.consent_at)+" · "+x.consent_source:"",pill(ph[0],ph[1]),act]}))}

@@ -110,6 +110,25 @@ as $$
    where e.id = p_id;
 $$;
 
+-- Admin-facing variant: the consent token is the customer's credential for
+-- confirming "start now", so admin functions must never hand it out. The Worker
+-- fetches it for the email through coaching_token_for (secret-gated, anon only).
+create or replace function public.coaching_result_no_token(p_id uuid, p_outcome text)
+returns public.coaching_result
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v public.coaching_result;
+begin
+  v := coaching_result_for(p_id, p_outcome);
+  v.consent_token := null;
+  return v;
+end;
+$$;
+
 create or replace function public.coaching_check_secret(p_secret text)
 returns void
 language plpgsql
@@ -246,6 +265,7 @@ begin
   return query
   select e.id, e.reference, a.full_name, a.email::text, e.terms_version, e.status,
          case when e.status = 'enrolled' then 'enrolled'
+              when e.amount_mismatch then 'mismatch_review'
               when e.consent_at is not null then 'active'
               when e.accepted_at is null then 'paid_outside_awaiting_agreement'
               else 'paid_awaiting_consent' end,
@@ -270,12 +290,12 @@ begin
   if not is_app_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
   select * into v_row from coaching_enrolments where id = p_id for update;
   if not found then return row('not_found', null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)::public.coaching_result; end if;
-  if v_row.status = 'paid' then return coaching_result_for(v_row.id, 'already_paid'); end if;
+  if v_row.status = 'paid' then return coaching_result_no_token(v_row.id, 'already_paid'); end if;
   update coaching_enrolments
      set status = 'paid', amount_pennies = p_amount, paid_at = p_paid_on::timestamptz,
          payment_method = p_method, payment_ref = nullif(btrim(p_ref), '')
    where id = v_row.id;
-  return coaching_result_for(v_row.id, 'paid');
+  return coaching_result_no_token(v_row.id, 'paid');
 end;
 $$;
 
@@ -297,23 +317,59 @@ begin
   end if;
   select * into v_row from coaching_enrolments where account_id = p_account_id and terms_version = p_terms_version for update;
   if found then
-    if v_row.status = 'paid' then return coaching_result_for(v_row.id, 'already_paid'); end if;
+    if v_row.status = 'paid' then return coaching_result_no_token(v_row.id, 'already_paid'); end if;
     update coaching_enrolments
        set status = 'paid', amount_pennies = p_amount, paid_at = p_paid_on::timestamptz, payment_method = p_method,
            payment_ref = nullif(btrim(p_ref), ''), created_by_admin = v_admin, admin_note = nullif(btrim(p_note), '')
      where id = v_row.id;
-    return coaching_result_for(v_row.id, 'triggered');
+    return coaching_result_no_token(v_row.id, 'triggered');
   end if;
   insert into coaching_enrolments (account_id, terms_version, reference, status, amount_pennies, paid_at,
                                    payment_method, payment_ref, created_by_admin, admin_note)
   values (p_account_id, p_terms_version, coaching_new_reference(), 'paid', p_amount, p_paid_on::timestamptz,
           p_method, nullif(btrim(p_ref), ''), v_admin, nullif(btrim(p_note), ''))
   returning * into v_row;
-  return coaching_result_for(v_row.id, 'triggered');
+  return coaching_result_no_token(v_row.id, 'triggered');
+end;
+$$;
+
+-- Founder has reviewed a Stripe payment whose amount differed from £499 (coupon,
+-- price change...) and accepts it: clear the flag so the final document can go.
+create or replace function public.admin_coaching_resolve_mismatch(p_id uuid)
+returns public.coaching_result
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_row coaching_enrolments;
+begin
+  if not is_app_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  select * into v_row from coaching_enrolments where id = p_id for update;
+  if not found then return row('not_found', null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)::public.coaching_result; end if;
+  if not v_row.amount_mismatch then return coaching_result_no_token(v_row.id, 'no_mismatch'); end if;
+  update coaching_enrolments set amount_mismatch = false where id = v_row.id;
+  return coaching_result_no_token(v_row.id, 'resolved');
 end;
 $$;
 
 -- ----------------------------------------------------------------- machine --
+
+create or replace function public.coaching_token_for(p_secret text, p_id uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_token text;
+begin
+  perform coaching_check_secret(p_secret);
+  select consent_token into v_token from coaching_enrolments where id = p_id;
+  return v_token;
+end;
+$$;
 
 create or replace function public.coaching_stripe_paid(
   p_secret text, p_session_id text, p_client_ref text, p_email text, p_amount integer, p_terms_accepted boolean
@@ -440,6 +496,7 @@ $$;
 
 -- ------------------------------------------------------------------ grants --
 
+revoke all on function public.coaching_result_no_token(uuid, text) from public, anon, authenticated;
 revoke all on function public.coaching_new_reference() from public, anon, authenticated;
 revoke all on function public.coaching_result_for(uuid, text) from public, anon, authenticated;
 revoke all on function public.coaching_check_secret(text) from public, anon, authenticated;
@@ -471,3 +528,8 @@ revoke all on function public.coaching_claim_final_for(text, uuid) from public, 
 grant execute on function public.coaching_claim_final_for(text, uuid) to anon;
 revoke all on function public.coaching_release_final(text, uuid) from public, anon, authenticated;
 grant execute on function public.coaching_release_final(text, uuid) to anon;
+
+revoke all on function public.admin_coaching_resolve_mismatch(uuid) from public, anon, authenticated;
+grant execute on function public.admin_coaching_resolve_mismatch(uuid) to authenticated;
+revoke all on function public.coaching_token_for(text, uuid) from public, anon, authenticated;
+grant execute on function public.coaching_token_for(text, uuid) to anon;

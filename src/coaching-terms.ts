@@ -96,3 +96,23 @@ export function renderTermsHtml(): string {
     list(COACHING_TERMS.refundTerms),
   ].join("\n");
 }
+
+// Public page the Stripe Payment Link's terms checkbox points at, so people can
+// read exactly what they are agreeing to without signing in.
+export function renderTermsPage(): string {
+  return `<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Career Coaching Agreement | iCare</title>
+<style>body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#330072;background:#F4F1F8;margin:0;line-height:1.55}main{max-width:760px;margin:0 auto;padding:28px 20px 64px}h1{font-size:30px;margin:8px 0 12px}h3{margin:20px 0 6px}ul{padding-left:20px}.box{background:#fff;border:1px solid #D9D2E9;border-radius:16px;padding:8px 22px 16px}.stmt{background:#fff;border:1px dashed #330072;border-radius:12px;padding:14px 18px;margin-top:20px}a{color:#330072}</style>
+</head>
+<body><main>
+<h1>Career Coaching Agreement (terms ${COACHING_TERMS.version})</h1>
+<p>Between you and iCare, a trading name of Genesys Consultancy Ltd, Bolton, United Kingdom.</p>
+<div class="box">${renderTermsHtml()}</div>
+<p class="stmt"><strong>At payment you are asked to confirm:</strong> ${esc(COACHING_TERMS.startConsentText)}</p>
+<p><a href="/career-coaching/enrol">Create your account and agree to these services</a></p>
+</main></body></html>`;
+}

@@ -8,6 +8,14 @@ vi.mock("../../src/email", () => ({
     return { sent: true };
   },
 }));
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: (_u: string, _k: string, opts?: any) => ({
+    rpc: async (fn: string, args: any) => {
+      calls.push({ fn, args, anon: !opts?.global?.headers?.Authorization });
+      return { data: fn === "coaching_token_for" ? "tok123" : null, error: null };
+    },
+  }),
+}));
 vi.mock("../../src/middleware", () => ({
   requireAuth: async (c: any, next: any) => {
     c.set("supabase", c.env.__db);
@@ -19,7 +27,7 @@ import admin from "../../src/admin";
 
 const ENR = "11111111-2222-3333-4444-555555555555";
 const ACC = "99999999-2222-3333-4444-555555555555";
-const calls: Array<{ fn: string; args: any }> = [];
+const calls: Array<{ fn: string; args: any; anon?: boolean }> = [];
 const dbWith = (handlers: Record<string, (args: any) => unknown>) => ({
   rpc: async (fn: string, args: any) => {
     calls.push({ fn, args });
@@ -31,13 +39,13 @@ const asMember = () => dbWith({ is_app_admin: () => false });
 const call = (db: any, path: string, init?: RequestInit) => {
   const app = new Hono<any>();
   app.route("/admin/api", admin);
-  return app.request("/admin/api" + path, init, { __db: db, SUPABASE_URL: "x", SUPABASE_PUBLISHABLE_KEY: "y" });
+  return app.request("/admin/api" + path, init, { __db: db, SUPABASE_URL: "x", SUPABASE_PUBLISHABLE_KEY: "y", NEWS_INGEST_SECRET: "S3CRET" });
 };
 const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body) });
 const row = (o: Record<string, unknown> = {}) => ({
   outcome: "paid", enrolment_id: ENR, account_id: ACC, full_name: "Ada Lovelace", email: "ada@example.com", reference: "ICC-ABC234",
   terms_version: "v1", accepted_at: "2026-12-01T10:00:00Z", accepted_ip: "1.1.1.1", paid_at: "2026-12-01T00:00:00Z", amount_pennies: 49900,
-  payment_method: "bank_transfer", payment_ref: "R1", consent_at: null, consent_source: null, consent_token: "tok123", amount_mismatch: false, ...o,
+  payment_method: "bank_transfer", payment_ref: "R1", consent_at: null, consent_source: null, consent_token: null, amount_mismatch: false, ...o,
 });
 const good = { amount_pennies: 49900, paid_on: "2026-12-01", method: "bank_transfer", ref: "R1" };
 
@@ -45,7 +53,7 @@ beforeEach(() => { sent.length = 0; calls.length = 0; });
 
 describe("admin coaching routes", () => {
   it("403s a non-admin on every coaching route", async () => {
-    for (const [method, path] of [["GET", "/coaching"], ["POST", `/coaching/${ENR}/mark-paid`], ["POST", "/coaching/manual-trigger"]]) {
+    for (const [method, path] of [["GET", "/coaching"], ["POST", `/coaching/${ENR}/mark-paid`], ["POST", "/coaching/manual-trigger"], ["POST", `/coaching/${ENR}/resolve-mismatch`]]) {
       const r = await call(asMember(), path, { method, body: method === "POST" ? JSON.stringify(good) : undefined });
       expect(r.status, path).toBe(403);
     }
@@ -116,6 +124,45 @@ describe("admin coaching routes", () => {
       await call(db, "/coaching/manual-trigger", post(body));
       expect(sent.length).toBe(1);
       expect(sent[0].html).not.toContain("agree to the services and refund terms, and to tell us");
+    });
+  });
+
+  describe("consent token handling", () => {
+    it("fetches the token through the secret-gated function using an anonymous client, never the admin's", async () => {
+      const db = asAdmin({ admin_coaching_mark_paid: () => row() });
+      await call(db, `/coaching/${ENR}/mark-paid`, post(good));
+      const t = calls.find((c) => c.fn === "coaching_token_for")!;
+      expect(t.args).toEqual({ p_secret: "S3CRET", p_id: ENR });
+      expect(t.anon).toBe(true);
+      expect(sent[0].html).toContain("/career-coaching/confirm/tok123");
+    });
+    it("never puts a token in an admin API response", async () => {
+      const db = asAdmin({ admin_coaching_mark_paid: () => row() });
+      const r = await call(db, `/coaching/${ENR}/mark-paid`, post(good));
+      expect(JSON.stringify(await r.json())).not.toContain("tok123");
+    });
+  });
+
+  describe("resolve-mismatch", () => {
+    it("404s a bad id", async () => {
+      expect((await call(asAdmin(), "/coaching/nope/resolve-mismatch", post({}))).status).toBe(404);
+    });
+    it("409s when there is no mismatch to resolve, sending nothing", async () => {
+      const db = asAdmin({ admin_coaching_resolve_mismatch: () => row({ outcome: "no_mismatch" }) });
+      expect((await call(db, `/coaching/${ENR}/resolve-mismatch`, post({}))).status).toBe(409);
+      expect(sent.length).toBe(0);
+    });
+    it("sends the final document when the customer had already consented", async () => {
+      const db = asAdmin({ admin_coaching_resolve_mismatch: () => row({ outcome: "resolved", consent_at: "2026-12-02T10:00:00Z", consent_source: "stripe_checkbox" }) });
+      const r = await call(db, `/coaching/${ENR}/resolve-mismatch`, post({}));
+      expect(r.status).toBe(200);
+      expect(calls.some((c) => c.fn === "coaching_claim_final_for" && c.anon)).toBe(true);
+    });
+    it("asks the customer to confirm when they had not consented yet", async () => {
+      const db = asAdmin({ admin_coaching_resolve_mismatch: () => row({ outcome: "resolved" }) });
+      await call(db, `/coaching/${ENR}/resolve-mismatch`, post({}));
+      expect(sent.length).toBe(1);
+      expect(sent[0].html).toContain("/career-coaching/confirm/tok123");
     });
   });
 });

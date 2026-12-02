@@ -62,4 +62,24 @@ describe("migration 0069 coaching_enrolments", () => {
   it("never hands out the admin-only consent token to the customer listing", () => {
     expect(fn("coaching_my_enrolments")).toContain("null::text");
   });
+
+  it("never returns the consent token from admin functions (admin must not consent for the customer)", () => {
+    for (const n of ["admin_coaching_mark_paid", "admin_coaching_manual_trigger", "admin_coaching_resolve_mismatch"]) {
+      expect(fn(n), n).toContain("coaching_result_no_token(");
+      expect(fn(n), n).not.toContain("coaching_result_for(");
+    }
+    expect(fn("coaching_result_no_token")).toContain("consent_token := null");
+  });
+
+  it("hands the token to the Worker only through a secret-gated function granted to anon alone", () => {
+    expect(fn("coaching_token_for")).toContain("coaching_check_secret(p_secret)");
+    expect(lower).toContain("grant execute on function public.coaching_token_for(text, uuid) to anon;");
+  });
+
+  it("separates amount-mismatch rows from active and lets admin resolve them", () => {
+    const list = fn("admin_coaching_list");
+    expect(list.indexOf("mismatch_review")).toBeGreaterThan(-1);
+    expect(list.indexOf("mismatch_review")).toBeLessThan(list.indexOf("'active'"));
+    expect(fn("admin_coaching_resolve_mismatch")).toContain("is_app_admin()");
+  });
 });

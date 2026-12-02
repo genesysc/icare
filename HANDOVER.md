@@ -3326,7 +3326,7 @@ account. This does NOT authorise any candidate fee for job-finding.
 **Data/security.** Migration `0069`: `coaching_enrolments`, `coaching_orphan_payments`,
 RLS on, no client policies, SECURITY DEFINER functions only (customer =
 `auth.uid()`, admin = `is_app_admin()`, machine = shared `news_ingest_secret`).
-Verified on a scratch Postgres 16 with `tests/coaching/behaviour.sql` (36 checks).
+Verified on a scratch Postgres 16 with `tests/coaching/behaviour.sql` (48 checks).
 Stripe webhook `POST /coaching/stripe-webhook` verifies signature (5-min
 tolerance); replays, unknown references, repeat payments and wrong amounts are
 all handled (orphans + mismatches email the founder; a mismatch gets no final
@@ -3340,6 +3340,18 @@ reminders and retries missed final documents.
 3. Edit the Stripe Payment Link: require the terms checkbox with the exact
    `startConsentText` and a terms URL of `/career-coaching/enrol`.
 4. Solicitor review of `COACHING_TERMS` v1 and the shared-account decision.
-**Known gaps:** a reminder claimed but whose email fails is not retried; no bank
-feed (founder marks bank payments by hand); `amount_mismatch` rows have no admin
-"clear" action yet; Stripe async payment methods are not handled (card-only link).
+**Consent token handling (review finding, fixed):** the customer's confirm-start
+token is never returned by admin or customer functions, so an admin cannot
+confirm on a customer's behalf; the Worker fetches it with the shared secret on
+an anonymous client (`coaching_token_for`) only to put it in the customer's email.
+A Stripe payment of an unexpected amount shows as "REVIEW" (not Active) with an
+"Accept amount" button.
+**Known gaps (deferred review minors):** a reminder or enrol email that fails is
+not retried and has no admin resend; orphan payments are only visible in the
+founder alert email; `coaching_enroll` trusts client-supplied terms version/IP;
+the consent flow shares `news_ingest_secret` (a dedicated secret would be safer);
+the final document omits the Stripe session id and consent IP; two simultaneous
+webhook deliveries can send a false orphan alert; a malformed
+`client_reference_id` makes Stripe retry; an expired browser token shows "link not
+found"; no bank feed (founder marks bank payments by hand); Stripe async methods
+are not handled (card-only link).

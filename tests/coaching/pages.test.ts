@@ -66,5 +66,6 @@ describe("agreement page and routes", () => {
     expect(index).toContain('"/career-coaching/enrol"');
     expect(index).toContain('"/career-coaching/confirm/:token"');
     expect(index).toContain('"/career-coaching/agreement"');
+    expect(index).toContain('"/career-coaching/terms"');
   });
 });

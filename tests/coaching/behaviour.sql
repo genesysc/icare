@@ -63,10 +63,27 @@ set test.uid = '';
 select assert_eq('stripe wrong amount', (coaching_stripe_paid('S3CRET','cs_5',(select id::text from coaching_enrolments where terms_version='v4'),'cy@x.test',100,true)).outcome, 'amount_mismatch');
 select assert_eq('mismatch not claimable', (select count(*)::text from coaching_claim_final('S3CRET') where enrolment_id = (select id from coaching_enrolments where terms_version='v4')), '0');
 
+-- mismatch review: not "active", admin can resolve, then the final document is claimable
+set test.admin = 'on';
+select assert_eq('mismatch phase', (select phase from admin_coaching_list(null) where terms_version='v4'), 'mismatch_review');
+select assert_eq('resolve ok', (admin_coaching_resolve_mismatch((select id from coaching_enrolments where terms_version='v4'))).outcome, 'resolved');
+select assert_eq('resolve hides token', (select (consent_token is null)::text from admin_coaching_resolve_mismatch((select id from coaching_enrolments where terms_version='v4'))), 'true');
+select assert_eq('resolve again -> no_mismatch', (admin_coaching_resolve_mismatch((select id from coaching_enrolments where terms_version='v4'))).outcome, 'no_mismatch');
+select assert_eq('phase now active', (select phase from admin_coaching_list(null) where terms_version='v4'), 'active');
+set test.admin = 'off';
+do $$ begin perform admin_coaching_resolve_mismatch((select id from coaching_enrolments limit 1)); raise exception 'FAIL non-admin resolve allowed'; exception when insufficient_privilege then raise notice 'ok non-admin resolve rejected'; end $$;
+select assert_eq('resolved row claimable', (select count(*)::text from coaching_claim_final('S3CRET') where enrolment_id = (select id from coaching_enrolments where terms_version='v4')), '1');
+-- token only via the secret-gated function
+select assert_eq('token_for with secret', (select (coaching_token_for('S3CRET', (select id from coaching_enrolments where terms_version='v4')) is not null)::text), 'true');
+do $$ begin perform coaching_token_for('WRONG', (select id from coaching_enrolments limit 1)); raise exception 'FAIL token_for wrong secret'; exception when insufficient_privilege then raise notice 'ok token_for wrong secret rejected'; end $$;
+
 -- admin manual trigger: needs same-account sign-in + both boxes
 set test.admin = 'on'; set test.uid = '00000000-0000-0000-0000-00000000000a';
 select assert_eq('trigger no account', (admin_coaching_manual_trigger('00000000-0000-0000-0000-0000000000ff','v1',49900,date '2026-12-02','cash',null,null)).outcome, 'no_account');
-select assert_eq('trigger ok', (admin_coaching_manual_trigger('00000000-0000-0000-0000-00000000000a','v1',49900,date '2026-12-02','cash','R','paid cash')).outcome, 'triggered');
+create temp table trig as select * from admin_coaching_manual_trigger('00000000-0000-0000-0000-00000000000a','v1',49900,date '2026-12-02','cash','R','paid cash');
+select assert_eq('trigger ok', (select outcome from trig), 'triggered');
+select assert_eq('admin trigger result hides token', (select (consent_token is null)::text from trig), 'true');
+select assert_eq('mark_paid result hides token', (select (consent_token is null)::text from (select * from admin_coaching_mark_paid((select id from coaching_enrolments where terms_version='v2'), 49900, date '2026-12-01', 'bank_transfer', 'R2')) t), 'true');
 select assert_eq('trigger again rejected', (admin_coaching_manual_trigger('00000000-0000-0000-0000-00000000000a','v1',49900,date '2026-12-02','cash','R','x')).outcome, 'already_paid');
 select assert_eq('phase outside', (select phase from admin_coaching_list('ada')), 'paid_outside_awaiting_agreement');
 set test.admin = 'off';

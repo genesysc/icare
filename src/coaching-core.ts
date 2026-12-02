@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { sendTransactionalEmail } from "./email";
 import type { AgreementData } from "./coaching-document";
 import { coachingFinalEmail } from "./emails/coaching-final";
@@ -99,3 +99,20 @@ export async function alertFounder(env: MailEnv, subject: string, lines: string[
   const html = `<div style="font-family:Arial,sans-serif">${lines.map((l) => `<p>${l.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] as string)}</p>`).join("")}</div>`;
   await sendTransactionalEmail(env, FOUNDER_INBOX, subject, html).catch(() => undefined);
 }
+
+// The consent token never leaves the database through an admin or customer
+// call: the Worker fetches it with the shared secret on an ANONYMOUS client
+// (no Authorization header), only to put it in the customer's email.
+export async function tokenFor(
+  env: { SUPABASE_URL: string; SUPABASE_PUBLISHABLE_KEY: string },
+  secret: string,
+  enrolmentId: string
+): Promise<string | null> {
+  const anon = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY);
+  const { data, error } = await anon.rpc("coaching_token_for", { p_secret: secret, p_id: enrolmentId });
+  if (error || typeof data !== "string" || !data) return null;
+  return data;
+}
+
+export const anonClient = (env: { SUPABASE_URL: string; SUPABASE_PUBLISHABLE_KEY: string }): SupabaseClient =>
+  createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY);

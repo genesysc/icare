@@ -8,6 +8,7 @@ import jobs from "./jobs";
 import waitlist from "./waitlist";
 import landingPage from "./landing.html";
 import careerCoachingPage from "./career-coaching.html";
+import { renderTermsPage } from "./coaching-terms";
 import coachingEnrolPage from "./coaching-enrol.html";
 import coachingConsentPage from "./coaching-consent.html";
 import coachingAgreementPage from "./coaching-agreement.html";
@@ -88,6 +89,7 @@ app.get("/", (c) => c.html(landingPage));
 // Career coaching + tailored support landing page (Genesys, separate from iCare).
 app.get("/career-coaching", (c) => c.html(careerCoachingPage));
 app.get("/coaching", (c) => c.html(careerCoachingPage));
+app.get("/career-coaching/terms", (c) => c.html(renderTermsPage()));
 app.get("/career-coaching/enrol", (c) => c.html(coachingEnrolPage));
 app.get("/career-coaching/confirm/:token", (c) => c.html(coachingConsentPage));
 app.get("/career-coaching/agreement", (c) => c.html(coachingAgreementPage));

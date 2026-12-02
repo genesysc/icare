@@ -5,6 +5,7 @@ import {
   COACHING_TERMS,
   COACHING_TERMS_VERSION,
   renderTermsHtml,
+  renderTermsPage,
 } from "../../src/coaching-terms";
 
 const page = readFileSync("src/career-coaching.html", "utf8");
@@ -44,5 +45,14 @@ describe("coaching terms", () => {
       "I agree to the Career Coaching Agreement and ask for the service to start now. I understand I cannot cancel or get a refund once it has been delivered or resources have been committed to it."
     );
     expect(renderTermsHtml()).toContain("£499");
+  });
+
+  it("renders a public terms page showing the services, refund terms and the start-now statement", () => {
+    const html = renderTermsPage();
+    expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
+    expect(html).toContain("Career Coaching Agreement");
+    expect(html).toContain("Interview coaching before every real interview");
+    expect(html).toContain("no refund will be issued");
+    expect(html).toContain(COACHING_TERMS.startConsentText);
   });
 });

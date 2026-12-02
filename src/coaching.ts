@@ -118,7 +118,8 @@ coaching.post("/consent/:token", async (c) => {
   switch (r.outcome) {
     case "confirmed": {
       const secret = c.env.NEWS_INGEST_SECRET;
-      if (secret) await sendFinalDocument(c.env, supabase, secret, r.enrolment_id as string);
+      // Secret-gated functions are granted to anon only: never reuse the customer's signed-in client.
+      if (secret) await sendFinalDocument(c.env, anon(c.env), secret, r.enrolment_id as string);
       return c.json({ state: "done" });
     }
     case "already":

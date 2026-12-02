@@ -7,7 +7,7 @@ import { jobsAccessApprovedEmail } from "./emails/jobs-access";
 import { COACHING_TERMS_VERSION } from "./coaching-terms";
 import { coachingAgreeAndStartEmail } from "./emails/coaching-agree-and-start";
 import { coachingConfirmRequestEmail } from "./emails/coaching-confirm-request";
-import { confirmUrl, one, toAgreement, type CoachingRow } from "./coaching-core";
+import { anonClient, confirmUrl, one, sendFinalDocument, toAgreement, tokenFor, type CoachingRow } from "./coaching-core";
 
 // Admin portal (/admin), phase 1 — migration 0067. Everything runs as the
 // signed-in admin with the publishable key: each admin_* database function
@@ -21,6 +21,7 @@ type Bindings = {
   SENDER_API_KEY?: string;
   SENDER_FROM_EMAIL?: string;
   SENDER_FROM_NAME?: string;
+  NEWS_INGEST_SECRET?: string;
 };
 type Variables = { supabase: SupabaseClient; userId: string; user: User };
 
@@ -168,7 +169,9 @@ admin.post("/coaching/:id/mark-paid", async (c) => {
   if (!r || r.outcome === "not_found") return c.json({ error: "Not found" }, 404);
   if (r.outcome === "already_paid") return c.json({ error: "This enrolment is already marked as paid" }, 409);
 
-  const { subject, html } = coachingConfirmRequestEmail(toAgreement(r), confirmUrl(r.consent_token as string));
+  const token = c.env.NEWS_INGEST_SECRET ? await tokenFor(c.env, c.env.NEWS_INGEST_SECRET, r.enrolment_id as string) : null;
+  if (!token) return c.json({ status: "paid", emailed: false });
+  const { subject, html } = coachingConfirmRequestEmail(toAgreement(r), confirmUrl(token));
   const emailed = (await sendTransactionalEmail(c.env, r.email as string, subject, html)).sent;
   return c.json({ status: "paid", emailed });
 });
@@ -191,11 +194,38 @@ admin.post("/coaching/manual-trigger", async (c) => {
   if (!r || r.outcome === "no_account") return c.json({ error: "That person has no iCare account yet: ask them to sign up first" }, 404);
   if (r.outcome === "already_paid") return c.json({ error: "This customer is already marked as paid" }, 409);
 
+  const token = c.env.NEWS_INGEST_SECRET ? await tokenFor(c.env, c.env.NEWS_INGEST_SECRET, r.enrolment_id as string) : null;
+  if (!token) return c.json({ status: "paid", needs_agreement: !r.accepted_at, emailed: false });
   const a = toAgreement(r);
-  const url = confirmUrl(r.consent_token as string);
+  const url = confirmUrl(token);
   const { subject, html } = r.accepted_at ? coachingConfirmRequestEmail(a, url) : coachingAgreeAndStartEmail(a, url);
   const emailed = (await sendTransactionalEmail(c.env, r.email as string, subject, html)).sent;
   return c.json({ status: "paid", needs_agreement: !r.accepted_at, emailed });
+});
+
+// Founder has reviewed a Stripe payment of an unexpected amount and accepts it.
+// Clears the flag; if the customer already ticked the Stripe checkbox the final
+// document goes out, otherwise they are asked to confirm.
+admin.post("/coaching/:id/resolve-mismatch", async (c) => {
+  const id = c.req.param("id");
+  if (!UUID.test(id)) return c.json({ error: "Not found" }, 404);
+  const { data, error } = await c.get("supabase").rpc("admin_coaching_resolve_mismatch", { p_id: id });
+  if (error) return c.json({ error: error.message }, 500);
+  const r = one<CoachingRow>(data);
+  if (!r || r.outcome === "not_found") return c.json({ error: "Not found" }, 404);
+  if (r.outcome === "no_mismatch") return c.json({ error: "There is no amount mismatch to resolve here" }, 409);
+
+  const secret = c.env.NEWS_INGEST_SECRET;
+  if (!secret) return c.json({ status: "resolved", emailed: false });
+  if (r.consent_at) {
+    const emailed = await sendFinalDocument(c.env, anonClient(c.env), secret, id);
+    return c.json({ status: "resolved", emailed });
+  }
+  const token = await tokenFor(c.env, secret, id);
+  if (!token) return c.json({ status: "resolved", emailed: false });
+  const { subject, html } = coachingConfirmRequestEmail(toAgreement(r), confirmUrl(token));
+  const emailed = (await sendTransactionalEmail(c.env, r.email as string, subject, html)).sent;
+  return c.json({ status: "resolved", emailed });
 });
 
 export default admin;

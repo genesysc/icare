@@ -18,18 +18,20 @@ vi.mock("../../src/middleware", () => ({
     await next();
   },
 }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => (globalThis as any).__db }));
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: (_u: string, _k: string, opts?: any) => ({ rpc: (fn: string, args: any) => (globalThis as any).__db.rpc(fn, args, opts) }),
+}));
 
 import coaching from "../../src/coaching";
 
 const SECRET = "S3CRET";
 const WH = "whsec_x";
 const env = { SUPABASE_URL: "x", SUPABASE_PUBLISHABLE_KEY: "y", NEWS_INGEST_SECRET: SECRET, STRIPE_WEBHOOK_SECRET: WH };
-const calls: Array<{ fn: string; args: any }> = [];
+const calls: Array<{ fn: string; args: any; auth?: string }> = [];
 const setDb = (h: Record<string, (a: any) => unknown>) => {
   (globalThis as any).__db = {
-    rpc: async (fn: string, args: any) => {
-      calls.push({ fn, args });
+    rpc: async (fn: string, args: any, opts?: any) => {
+      calls.push({ fn, args, auth: opts?.global?.headers?.Authorization });
       const r = h[fn] ? h[fn](args) : null;
       return { data: r, error: null };
     },
@@ -192,6 +194,15 @@ describe("consent by token", () => {
     setDb({ coaching_confirm_consent: () => row({ outcome: "confirmed" }), coaching_claim_final_for: () => [final({ consent_source: "email_confirmation" })] });
     const r = await req("/consent/tok123", { method: "POST", body: JSON.stringify({ start_now: true }) });
     expect(r.status).toBe(200);
+    expect(sent.length).toBe(2);
+  });
+  it("claims and sends the final document with the anonymous client even when the customer is signed in", async () => {
+    setDb({ coaching_confirm_consent: () => row({ outcome: "confirmed" }), coaching_claim_final_for: () => [final({ consent_source: "email_confirmation" })] });
+    const r = await req("/consent/tok123", { method: "POST", headers: { Authorization: "Bearer cust" }, body: JSON.stringify({ accept: true, start_now: true }) });
+    expect(r.status).toBe(200);
+    expect(calls.find((c) => c.fn === "coaching_confirm_consent")!.auth).toBe("Bearer cust");
+    const claim = calls.find((c) => c.fn === "coaching_claim_final_for")!;
+    expect(claim.auth).toBeUndefined(); // secret-gated functions are granted to anon only
     expect(sent.length).toBe(2);
   });
   it("a second use reports already confirmed and sends nothing", async () => {
