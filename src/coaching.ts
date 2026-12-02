@@ -4,6 +4,7 @@ import { requireAuth } from "./middleware";
 import { sendTransactionalEmail } from "./email";
 import { verifyStripeSignature } from "./stripe-signature";
 import { COACHING_TERMS, COACHING_TERMS_VERSION } from "./coaching-terms";
+import { renderAgreementDocument } from "./coaching-document";
 import { coachingAgreementEmail } from "./emails/coaching-agreement";
 import { coachingConfirmRequestEmail } from "./emails/coaching-confirm-request";
 import {
@@ -79,6 +80,16 @@ coaching.get("/me", requireAuth, async (c) => {
       pay_stripe_url: r.paid_at ? null : payUrl(r.enrolment_id as string, r.email as string),
     })),
   });
+});
+
+// The signed-in customer's own final agreement (latest enrolment that is both
+// paid and confirmed), rendered server-side with every value escaped.
+coaching.get("/agreement", requireAuth, async (c) => {
+  const { data, error } = await c.get("supabase").rpc("coaching_my_enrolments");
+  if (error) return c.json({ error: error.message }, 500);
+  const done = ((Array.isArray(data) ? data : []) as CoachingRow[]).find((r) => r.paid_at && r.consent_at);
+  if (!done) return c.json({ error: "No completed agreement yet" }, 404);
+  return c.json({ html: renderAgreementDocument(toAgreement(done)), reference: done.reference });
 });
 
 coaching.get("/consent/:token", async (c) => {

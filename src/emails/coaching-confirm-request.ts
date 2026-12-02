@@ -20,7 +20,7 @@ export function coachingConfirmRequestEmail(
   <p>We have recorded your payment${amount} (reference <strong>${esc(d.reference)}</strong>).</p>
   <p>Before we start, please confirm:</p>
   <p style="background:#f6f1e4;padding:12px 16px;border-radius:10px;">${esc(COACHING_TERMS.startConsentText)}</p>
-  <p><a href="${esc(confirmUrl)}" style="display:inline-block;background:#0f2a5c;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">Confirm I want my service to start now</a></p>
+  <p><a href="${esc(confirmUrl)}" style="display:inline-block;background:#330072;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">Confirm I want my service to start now</a></p>
   <p style="font-size:12px;color:#5b6475;">Your service does not start until you confirm. This link is personal to you: please do not forward it.</p>
 </div>`,
   };

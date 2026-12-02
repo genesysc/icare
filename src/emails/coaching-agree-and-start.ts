@@ -12,7 +12,7 @@ export function coachingAgreeAndStartEmail(d: AgreementData, confirmUrl: string)
   <p>Hello ${esc(first)},</p>
   <p>We have recorded your payment${amount} for Career Coaching (reference <strong>${esc(d.reference)}</strong>).</p>
   <p>Before we can start, please sign in to your iCare account and use the button below to agree to the services and refund terms, and to tell us you want the service to start now.</p>
-  <p><a href="${esc(confirmUrl)}" style="display:inline-block;background:#0f2a5c;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">Sign in and agree to the services</a></p>
+  <p><a href="${esc(confirmUrl)}" style="display:inline-block;background:#330072;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">Sign in and agree to the services</a></p>
   <p style="font-size:12px;color:#5b6475;">Your service does not start until you have done this. If you do not have an iCare account yet, create one with this email address first. This link is personal to you: please do not forward it.</p>
 </div>`,
   };

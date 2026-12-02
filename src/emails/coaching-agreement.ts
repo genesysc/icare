@@ -13,7 +13,7 @@ export function coachingAgreementEmail(d: AgreementData, siteUrl: string): { sub
   <p style="background:#f6f1e4;border:1px dashed #c9a24b;padding:12px 16px;border-radius:10px;">Your payment reference: <strong style="font-size:18px;">${esc(d.reference)}</strong><br>
   <span style="font-size:13px;color:#5b6475;">Please use this as your payment reference when you pay, so we can match your payment to you.</span></p>
   <p>Your coaching starts once we have received your payment <strong>and</strong> you have confirmed you want it to start. We will email you a short confirmation step when your payment arrives.</p>
-  <p><a href="${esc(siteUrl)}/career-coaching/enrol" style="display:inline-block;background:#0f2a5c;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">View payment options</a></p>
+  <p><a href="${esc(siteUrl)}/career-coaching/enrol" style="display:inline-block;background:#330072;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">View payment options</a></p>
   <hr style="border:none;border-top:1px solid #e5e0d3;margin:22px 0;">
   ${COACHING_TERMS.refundTerms.map((t) => `<p style="font-size:13px;color:#5b6475;margin:6px 0;">${esc(t)}</p>`).join("")}
 </div>`,

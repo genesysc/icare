@@ -210,3 +210,28 @@ describe("consent by token", () => {
     expect(sent.length).toBe(0);
   });
 });
+
+describe("GET /coaching/agreement", () => {
+  it("401s without a bearer token", async () => {
+    setDb({});
+    expect((await req("/agreement")).status).toBe(401);
+  });
+  it("returns the escaped document for the latest paid and consented enrolment", async () => {
+    setDb({
+      coaching_my_enrolments: () => [
+        row({ outcome: "ok", terms_version: "v2", full_name: "<b>Ada</b>" }),
+        row({ outcome: "ok", paid_at: "2026-12-02T09:00:00Z", amount_pennies: 49900, payment_method: "bank_transfer", consent_at: "2026-12-02T10:00:00Z", consent_source: "email_confirmation", full_name: "<b>Ada</b>" }),
+      ],
+    });
+    const r = await req("/agreement", { headers: { Authorization: "Bearer t" } });
+    expect(r.status).toBe(200);
+    const j: any = await r.json();
+    expect(j.html).toContain("ICC-ABC234");
+    expect(j.html).toContain("£499.00");
+    expect(j.html).not.toContain("<b>Ada</b>");
+  });
+  it("404s when nothing is both paid and confirmed", async () => {
+    setDb({ coaching_my_enrolments: () => [row({ outcome: "ok" })] });
+    expect((await req("/agreement", { headers: { Authorization: "Bearer t" } })).status).toBe(404);
+  });
+});
