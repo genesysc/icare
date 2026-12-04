@@ -6346,3 +6346,27 @@ payments. Done: reworded candidate sign-up box + `/terms`, terms version
 HANDOVER §33). Card button hidden until `STRIPE_WEBHOOK_SECRET` is set.
 Migration `0069` applied live. Tests 219 pass. Pending: Stripe webhook +
 secret, Payment Link terms checkbox/URL, solicitor review of all wording.
+
+---
+
+## 2026-12-04 — CV upload "keeps loading" (URGENT fix)
+
+**Symptom:** new users' CV uploads spun forever. **Not** caused by the
+coaching release: no CV had parsed since the week of 2026-09-14 (every row
+since is `unreadable`, `failed`, or stuck at `parsing`).
+
+**Evidence (Supabase edge logs, 2026-12-03):** PDF→text finishes in ~0.5s, then
+the single `AI.run(@cf/zai-org/glm-4.7-flash)` call sat for **235s** and errored
+(twice: 07:00 and 07:10), once never returned (row stuck at `parsing`), and once
+answered after 67s with nothing usable. glm-4.7-flash is a *reasoning* model
+(Cloudflare docs); the 2026-09-17 switch to it is when parses stopped. The page
+had no timeout, so it spun until the browser gave up.
+
+**Fix:** back to `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (non-reasoning,
+documented JSON-mode model, listed by Cloudflare as staying active; 24k window,
+budget computed from it) with the raw-schema `response_format` that model takes;
+hard timeouts (PDF 20s, model 50s, whole parse 80s) so a row can never be left at
+`parsing`; friendly timeout message; page-side 95s AbortController + "still
+reading" hint; extra logging (`[cv-import] model= ms=`; keys of an empty result).
+Tests: `tests/cv/cv-import.test.ts` (230 total pass). Stuck old `parsing` rows
+left as-is (nothing reads them).
