@@ -43,6 +43,9 @@ const WRITABLE_FIELDS = [
   "available_from",
   "shift_prefs",
   "min_hourly_rate",
+  // Network visibility (migration 0070) — separate from employer visibility
+  // (is_published). Whether OTHER MEMBERS can discover/contact this member.
+  "peer_discoverable",
 ] as const;
 
 candidates.get("/me", async (c) => {
@@ -62,6 +65,9 @@ candidates.patch("/me", async (c) => {
   const update: Record<string, unknown> = {};
   for (const field of WRITABLE_FIELDS) {
     if (field in body) update[field] = body[field];
+  }
+  if ("peer_discoverable" in update && typeof update.peer_discoverable !== "boolean") {
+    return c.json({ error: "peer_discoverable must be true or false" }, 400);
   }
   if (Object.keys(update).length === 0) {
     return c.json({ error: "no writable fields in body" }, 400);
@@ -246,17 +252,20 @@ candidates.get("/me/photo", async (c) => {
 // consent-gated like employers.ts's equivalent route: within iCare,
 // identity is free-for-all between candidates (see migration 0030's
 // header comment), so the only checks are the same ones candidate_
-// discover/candidate_peer_feed already enforce — signed in as a
-// candidate, viewing a published profile.
+// discover already enforces — signed in as a candidate, viewing a member
+// who is visible in the Network (migration 0070: active, named, and either
+// discoverable or already connected — finished profile NOT required).
 candidates.get("/:id/photo", async (c) => {
   const supabase = c.get("supabase");
   const targetId = c.req.param("id");
 
-  const [{ data: isCandidate }, { data: isPublished }] = await Promise.all([
+  const [{ data: isCandidate }, { data: isDiscoverable }] = await Promise.all([
     supabase.rpc("current_role_is", { p_role: "candidate" }),
-    supabase.rpc("candidate_is_published", { p_candidate_id: targetId }),
+    // "visible" = discoverable OR already connected (migration 0070), the same rule
+    // the Discover/profile views use, so opting out never blanks a connection's photo.
+    supabase.rpc("candidate_peer_visible", { p_candidate_id: targetId }),
   ]);
-  if (!isCandidate || !isPublished) return c.json({ error: "Not found" }, 404);
+  if (!isCandidate || !isDiscoverable) return c.json({ error: "Not found" }, 404);
 
   const object = await c.env.MEDIA.get(`candidates/${targetId}/photo`);
   if (!object) return c.json({ error: "No photo uploaded" }, 404);
@@ -1238,7 +1247,7 @@ candidates.get("/:id/profile", async (c) => {
   const supabase = c.get("supabase");
   const targetId = c.req.param("id");
 
-  const [profileResult, professionsResult, skillsResult, employmentResult, qualificationsResult, registrationsResult, badgesResult, postsResult] =
+  const [profileResult, professionsResult, skillsResult, employmentResult, qualificationsResult, registrationsResult, badgesResult, postsResult, publishedResult] =
     await Promise.all([
       supabase.from("candidate_peer_profile").select("*").eq("id", targetId).single(),
       supabase.from("candidate_professions").select("profession_id, is_primary, professions(id, name, family, regulator)").eq("candidate_id", targetId),
@@ -1248,9 +1257,16 @@ candidates.get("/:id/profile", async (c) => {
       supabase.from("candidate_peer_registrations").select("*").eq("candidate_id", targetId),
       supabase.from("candidate_badges").select("badge_code, awarded_at, expires_at, badges(code, label, grade, family, description)").eq("candidate_id", targetId),
       supabase.from("candidate_peer_feed").select("*").eq("candidate_id", targetId).order("created_at", { ascending: false }).limit(20),
+      supabase.rpc("candidate_is_published", { p_candidate_id: targetId }),
     ]);
 
   if (profileResult.error) return c.json({ error: "Not found" }, 404);
+
+  // Badges (e.g. a verified registration, derived years of experience) can reveal
+  // exactly what the published-only rules hide for experience, qualifications and
+  // registrations, and candidate_badges itself has no such rule. So an unfinished
+  // (Network-discoverable but unpublished, migration 0070) profile shows no badges.
+  const badges = publishedResult.data === true ? badgesResult.data || [] : [];
 
   return c.json({
     profile: profileResult.data,
@@ -1259,7 +1275,7 @@ candidates.get("/:id/profile", async (c) => {
     employment_history: employmentResult.data || [],
     qualifications: qualificationsResult.data || [],
     registrations: registrationsResult.data || [],
-    badges: badgesResult.data || [],
+    badges,
     posts: postsResult.data || [],
   });
 });

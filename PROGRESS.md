@@ -6370,3 +6370,50 @@ hard timeouts (PDF 20s, model 50s, whole parse 80s) so a row can never be left a
 reading" hint; extra logging (`[cv-import] model= ms=`; keys of an empty result).
 Tests: `tests/cv/cv-import.test.ts` (230 total pass). Stuck old `parsing` rows
 left as-is (nothing reads them).
+
+---
+
+## 2026-12-04 (later) — Network discoverability, "option A" (migration 0070)
+
+Founder: members should be able to discover each other in the Network even if
+their profile isn't finished. Until now Discover, connection requests, peer
+photos and member profile pages all required `is_published` (the employer
+"findable" flag, only settable by finished profiles): 28 of 38 members were
+invisible. Built a SEPARATE flag, `candidates.peer_discoverable` (default on),
+that governs only the candidate-to-candidate Network:
+
+- `candidate_discover` / `candidate_peer_profile` views: need an active, named
+  member with `peer_discoverable` (or an existing/pending connection with the
+  viewer, so opting out doesn't break current connections). `About` only shows
+  once published. Closed accounts and blank names never listed.
+- `connections_requester_insert` policy and `GET /candidates/:id/photo` use the
+  new `candidate_peer_discoverable(uuid)` helper.
+- `/visibility`: new "Show me in Network" switch (`PATCH /candidates/me
+  {peer_discoverable}`), explained as separate from employer visibility.
+- UNCHANGED: employer search/views/policies, peer registrations + feed (still
+  published-only), peer-read policies on experience/skills/qualifications.
+- One unpublished seeded test account kept hidden (preserves current visibility).
+
+Verified on a scratch Postgres (`tests/network/behaviour.sql`, 23 checks incl.
+applying the migration twice) plus 14 new unit tests (245 total pass).
+**Deploy order matters:** apply migration 0070 BEFORE the code (the code writes
+the new column).
+
+Review follow-up (Graphify bot, P2, verified real): the member profile route also
+returned `candidate_badges`, which can reveal registrations/experience that the
+published-only rules hide. Fixed: badges are withheld for unpublished profiles
+(`tests/network/profile-badges.test.ts`, 247 tests). Separately flagged, not
+changed: `candidate_badges` is publicly readable (`USING (true)`, role public).
+Second review point (verified real): Discover's DBS-derived `identity_verified`
+tick was visible for unfinished members. Fixed in migration 0070 (not yet applied
+live): tick only for published members; checked on a scratch Postgres (25 checks).
+Third review point (verified real): the peer photo route used the strict
+`candidate_peer_discoverable`, so a member who opted out of the Network would show
+a blank photo to people they're already connected to, although the Discover and
+profile views keep them visible. Added `candidate_peer_visible(uuid)` (discoverable
+OR existing/pending connection; active + named) for the photo route; connection
+requests keep the stricter rule. 250 tests, 31 scratch-Postgres checks.
+Fourth review point (verified real, low sensitivity): the two helper RPCs could be
+called directly by an employer to learn whether a member is active/named/visible in
+the Network. Both now return false for non-candidates (251 tests, 33 scratch-Postgres
+checks incl. an employer calling each helper).

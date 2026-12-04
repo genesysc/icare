@@ -350,6 +350,29 @@
     </div>
 
     <div class="card">
+      <h2 class="card-title">Network</h2>
+      <p class="card-sub">Whether other members can find you in the Network, see your name, photo and basic details,
+        and send you a connection request. This is separate from employer visibility above: you can be in the
+        Network without being findable by employers, and the other way round. It works even if your profile
+        isn't finished yet.</p>
+
+      <div class="switch-row" data-network-row>
+        <div>
+          <div class="switch-label-title">Show me in Network</div>
+          <div class="switch-label-sub" data-network-status>—</div>
+        </div>
+        <button type="button" class="switch" data-network-switch aria-label="Show me in Network">
+          <span class="switch-knob"></span>
+        </button>
+      </div>
+      <p class="switch-note">Other members see your name, photo, headline, area and profession, plus anything else
+        you've filled in on your profile (your About text, experience, qualifications and badges only once your
+        profile is published). Turning this off hides you from Discover and stops new requests. People you're already
+        connected to can still see you and message you.</p>
+      <p class="status" data-network-status-msg></p>
+    </div>
+
+    <div class="card">
       <h2 class="card-title">What employers can see, and when</h2>
       <p class="card-sub">Fixed by how the platform works today — not something you can adjust field by field yet.
         Shown here as plainly as we can, rather than left to guesswork.</p>
@@ -474,6 +497,34 @@ function icareRequireAuth(signInPath) {
 
   var current = null;
 
+  function renderNetworkSwitch(isOn) {
+    var row = document.querySelector("[data-network-row]");
+    var btn = document.querySelector("[data-network-switch]");
+    row.classList.toggle("is-off", !isOn);
+    btn.classList.toggle("is-on", isOn);
+    btn.setAttribute("aria-pressed", String(isOn));
+    document.querySelector("[data-network-status]").textContent = isOn ? "On — other members can find you" : "Off — hidden from Discover";
+  }
+  function setNetworkStatus(text, isErr) {
+    var el = document.querySelector("[data-network-status-msg]");
+    el.textContent = text;
+    el.className = text ? ("status is-visible" + (isErr ? " err" : "")) : "status";
+  }
+  document.querySelector("[data-network-switch]").addEventListener("click", function () {
+    var btn = this;
+    var turningOn = !btn.classList.contains("is-on");
+    btn.disabled = true;
+    setNetworkStatus("");
+    icareAuthFetch("/candidates/me", { method: "PATCH", body: JSON.stringify({ peer_discoverable: turningOn }) })
+      .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
+      .then(function (result) {
+        btn.disabled = false;
+        if (!result.ok) { setNetworkStatus(result.body.error || "Something went wrong. Please try again.", true); return; }
+        renderNetworkSwitch(result.body.candidate.peer_discoverable !== false);
+      })
+      .catch(function () { btn.disabled = false; setNetworkStatus("Something went wrong. Please try again.", true); });
+  });
+
   document.querySelector("[data-switch]").addEventListener("click", function () {
     var btn = this;
     var turningOn = !btn.classList.contains("is-on");
@@ -506,6 +557,8 @@ function icareRequireAuth(signInPath) {
     document.querySelector("[data-visibility-content]").hidden = false;
     current = !!result.body.candidate.is_published;
     renderSwitch(current);
+    // Default is on; a missing value (older API response) also means on.
+    renderNetworkSwitch(result.body.candidate.peer_discoverable !== false);
   }).catch(function () {
     document.querySelector("[data-loading]").textContent = "Couldn't load your visibility settings. Try refreshing the page.";
   });
