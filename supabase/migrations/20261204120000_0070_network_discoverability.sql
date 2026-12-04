@@ -19,7 +19,8 @@
 --   * An unfinished profile shows only what the member entered themselves (name,
 --     headline, town, profession, current job); "About" is shown only once
 --     published, and experience/skills/qualifications/registrations stay behind
---     the existing published-only rules.
+--     the existing published-only rules. The DBS-derived identity tick in Discover
+--     is likewise shown for published members only.
 -- Create-only: no drops or deletes (the policy is changed with ALTER POLICY).
 -- Rollback: set peer_discoverable = false for everyone, or restore the 0047-era
 -- definitions of candidate_discover / candidate_peer_profile.
@@ -68,7 +69,9 @@ create or replace view public.candidate_discover as
     p.name AS primary_profession,
     a.full_name,
     c.photo_path IS NOT NULL AS has_photo,
-    c.right_to_work <> 'not_stated'::right_to_work AND dbs.certificate_number IS NOT NULL AND dbs.reviewed_at IS NOT NULL AS identity_verified,
+    -- DBS-derived identity tick: published members only. An unfinished member's
+    -- verification status is not something they chose to show other members.
+    CASE WHEN c.is_published THEN c.right_to_work <> 'not_stated'::right_to_work AND dbs.certificate_number IS NOT NULL AND dbs.reviewed_at IS NOT NULL ELSE false END AS identity_verified,
     eh.job_title AS current_job_title,
     eh.employer AS current_employer,
     ( SELECT conn.status

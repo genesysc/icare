@@ -28,7 +28,9 @@ describe("migration 0070 network discoverability", () => {
 
   it("Discover no longer requires is_published but still needs an active, named, discoverable (or already connected) member", () => {
     const view = section("create or replace view public.candidate_discover", "create or replace view public.candidate_peer_profile");
-    expect(view).not.toContain("c.is_published");
+    // The WHERE clause (who is listed) must not depend on is_published; the identity tick column may.
+    const where = view.slice(view.lastIndexOf("where current_role_is"));
+    expect(where).not.toContain("is_published");
     expect(view).toContain("c.peer_discoverable");
     expect(view).toContain("a.status = 'active'");
     expect(view).toContain("btrim(coalesce(a.full_name");
@@ -61,5 +63,10 @@ describe("migration 0070 network discoverability", () => {
     for (const name of ["candidate_search", "candidate_post_search", "candidate_read_published", "candidate_peer_registrations", "candidate_peer_feed"]) {
       expect(code, name).not.toContain(name);
     }
+  });
+
+  it("hides the DBS-derived identity tick for unpublished members in Discover", () => {
+    const view = section("create or replace view public.candidate_discover", "create or replace view public.candidate_peer_profile");
+    expect(view).toMatch(/case when c\.is_published then .*dbs\.reviewed_at is not null else false end as identity_verified/s);
   });
 });

@@ -6404,3 +6404,6 @@ returned `candidate_badges`, which can reveal registrations/experience that the
 published-only rules hide. Fixed: badges are withheld for unpublished profiles
 (`tests/network/profile-badges.test.ts`, 247 tests). Separately flagged, not
 changed: `candidate_badges` is publicly readable (`USING (true)`, role public).
+Second review point (verified real): Discover's DBS-derived `identity_verified`
+tick was visible for unfinished members. Fixed in migration 0070 (not yet applied
+live): tick only for published members; checked on a scratch Postgres (25 checks).

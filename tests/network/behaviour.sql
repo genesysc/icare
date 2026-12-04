@@ -49,6 +49,10 @@ insert into candidates (id, headline, about, town, is_published) values
  ('00000000-0000-0000-0000-0000000000aa', null, null, null, false);
 insert into connections (requester_id, addressee_id, status) values
  ('00000000-0000-0000-0000-0000000000aa', '00000000-0000-0000-0000-000000000011', 'accepted');
+update candidates set right_to_work = 'citizen' where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+insert into dbs_records (candidate_id, certificate_number, reviewed_at) values
+ ('00000000-0000-0000-0000-00000000000a', 'CERT-A', now()),
+ ('00000000-0000-0000-0000-00000000000b', 'CERT-B', now());
 grant select on accounts, candidates to authenticated;
 
 \i supabase/migrations/20261204120000_0070_network_discoverability.sql
@@ -71,6 +75,8 @@ select assert_eq('discover lists exactly the right members',
   (select string_agg(right(id::text, 2), ',' order by right(id::text, 2)) from candidate_discover where id <> auth.uid()),
   '0a,0b,11'); -- Pat(published), Una(unfinished, discoverable), Connected Optout. NOT: opt-out(0c), blank name(0d), closed(0e), published opt-out(0f), test seed(12)
 select assert_eq('unfinished member is listed', (select count(*)::text from candidate_discover where right(id::text,2) = '0b'), '1');
+select assert_eq('identity tick shown for a published, DBS-reviewed member', (select identity_verified::text from candidate_discover where right(id::text,2) = '0a'), 'true');
+select assert_eq('identity tick HIDDEN for an unfinished member even with a reviewed DBS', (select identity_verified::text from candidate_discover where right(id::text,2) = '0b'), 'false');
 select assert_eq('opted-out stranger hidden', (select count(*)::text from candidate_discover where right(id::text,2) in ('0c','0f')), '0');
 select assert_eq('blank name hidden', (select count(*)::text from candidate_discover where right(id::text,2) = '0d'), '0');
 select assert_eq('closed hidden', (select count(*)::text from candidate_discover where right(id::text,2) = '0e'), '0');
