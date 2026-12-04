@@ -353,7 +353,7 @@
 
     <div class="cv-parsing" data-cv-parsing>
       <div class="cv-spinner"></div>
-      <p>Reading your CV — this can take a few seconds…</p>
+      <p data-cv-parsing-msg>Reading your CV — this can take a few seconds…</p>
     </div>
   </div>
 
@@ -1599,12 +1599,30 @@ function icareRequireAuth(signInPath) {
     document.querySelector("[data-cv-upload-zone]").classList.remove("is-open");
     document.querySelector("[data-cv-parsing]").classList.add("is-visible");
 
+    // Never wait forever: the server gives up on a slow parse at ~80s, and this
+    // is the backstop if even that response never arrives (2026-12-03: a hung
+    // model call left candidates on an endless spinner).
+    var parsingMsg = document.querySelector("[data-cv-parsing-msg]");
+    var parsingMsgDefault = parsingMsg.textContent;
+    var uploadCtrl = new AbortController();
+    var abortTimer = setTimeout(function () { uploadCtrl.abort(); }, 95000);
+    var hintTimer = setTimeout(function () {
+      parsingMsg.textContent = "Still reading your CV — longer files can take up to a minute…";
+    }, 15000);
+    function stopUploadTimers() {
+      clearTimeout(abortTimer);
+      clearTimeout(hintTimer);
+      parsingMsg.textContent = parsingMsgDefault;
+    }
+
     icareAuthFetch("/candidates/me/cv", {
       method: "POST",
       headers: { "Content-Type": "application/pdf", "X-File-Name": file.name },
       body: file,
+      signal: uploadCtrl.signal,
     }).then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
       .then(function (result) {
+        stopUploadTimers();
         document.querySelector("[data-cv-parsing]").classList.remove("is-visible");
         var cvImport = result.body && result.body.cv_import;
         if (!result.ok || !cvImport || cvImport.status !== "parsed") {
@@ -1624,10 +1642,13 @@ function icareRequireAuth(signInPath) {
         cvImportId = cvImport.id;
         cvParsed = cvImport.parsed;
         showCvReview(cvParsed, cvImport.sensitive_found || [], !!result.body.cv_text_truncated);
-      }).catch(function () {
+      }).catch(function (err) {
+        stopUploadTimers();
         document.querySelector("[data-cv-parsing]").classList.remove("is-visible");
         resetCvIntroState();
-        errEl.textContent = "Something went wrong. Please try again.";
+        errEl.textContent = err && err.name === "AbortError"
+          ? "This is taking longer than expected. Please try again in a moment, or fill it in yourself."
+          : "Something went wrong. Please try again.";
         errEl.className = "form-err is-visible";
       });
   });

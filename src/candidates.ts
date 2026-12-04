@@ -4,6 +4,7 @@ import { requireAuth } from "./middleware";
 import { sendTransactionalEmail } from "./email";
 import { candidateProfilePublishedEmail } from "./emails/candidate-profile-published";
 import { containsEvaluativeLanguage } from "./employer-chat-guardrail";
+import { TimeoutError, withTimeout } from "./with-timeout";
 
 type Bindings = {
   SUPABASE_URL: string;
@@ -1890,16 +1891,23 @@ const CV_EXTRACT_SCHEMA = {
   },
 };
 
-// glm-4.7-flash's typed binding enforces the actual OpenAI structured-
-// outputs shape (json_schema.{name, schema}) rather than accepting the
-// raw schema object directly the way the old llama-3.3 model's looser
-// type did — this is the correct shape either way per Cloudflare's own
-// JSON Mode docs, just not one that surfaced as a type error until the
-// model switch (2026-09-17).
+// Workers AI JSON Mode (developers.cloudflare.com/workers-ai/features/
+// json-mode) takes the raw JSON Schema as `json_schema` for the model we use
+// below (llama-3.3-70b-instruct-fp8-fast). The OpenAI-style {name, schema}
+// wrapper was only added for glm-4.7-flash during the 2026-09-17 model switch;
+// with this model it would be read as a schema with properties called "name"
+// and "schema", so don't reintroduce it.
 const CV_RESPONSE_FORMAT = {
   type: "json_schema" as const,
-  json_schema: { name: "cv_extract", schema: CV_EXTRACT_SCHEMA },
+  json_schema: CV_EXTRACT_SCHEMA,
 };
+
+// Hard limits so a slow or hung model can never leave a candidate staring at a
+// spinner (and a cv_imports row stuck at "parsing"). Cloudflare drops a request
+// at ~100s, so the whole parse must finish well inside that.
+const CV_CONVERT_TIMEOUT_MS = 20_000; // PDF -> text normally takes well under 1s
+const CV_AI_ATTEMPT_TIMEOUT_MS = 50_000; // one model call
+const CV_TOTAL_BUDGET_MS = 80_000; // conversion + every model attempt
 
 candidates.post("/me/cv", async (c) => {
   const contentType = c.req.header("Content-Type");
@@ -1933,10 +1941,17 @@ candidates.post("/me/cv", async (c) => {
   await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: "application/pdf" } });
   await supabase.from("cv_imports").update({ storage_path: key }).eq("id", importRow.id);
 
+  const startedAt = Date.now();
+  const timeLeft = () => CV_TOTAL_BUDGET_MS - (Date.now() - startedAt);
+
   try {
-    const conversion = await c.env.AI.toMarkdown(
-      { name: originalName || "cv.pdf", blob: new Blob([body], { type: "application/pdf" }) },
-      { conversionOptions: { pdf: { images: { convert: false } } } },
+    const conversion = await withTimeout(
+      c.env.AI.toMarkdown(
+        { name: originalName || "cv.pdf", blob: new Blob([body], { type: "application/pdf" }) },
+        { conversionOptions: { pdf: { images: { convert: false } } } },
+      ),
+      CV_CONVERT_TIMEOUT_MS,
+      "PDF conversion",
     );
 
     if (conversion.format === "error" || !conversion.data || !conversion.data.trim()) {
@@ -1976,29 +1991,25 @@ candidates.post("/me/cv", async (c) => {
       "Allowed clinical skills (id: label):\n" + skillCatalogue + "\n\n" +
       "Allowed qualification types (id: label):\n" + qualTypeCatalogue;
 
-    // Switched 2026-09-17 from @cf/meta/llama-3.3-70b-instruct-fp8-fast
-    // (24,000-token context) to @cf/zai-org/glm-4.7-flash (131,072
-    // tokens — 5.5x more) after the smaller model's budget had already
-    // needed two live fixes for genuinely long CVs (see PROGRESS.md's
-    // 2026-09-11 and 2026-09-16 entries). Still free-plan eligible (same
-    // shared daily Neuron allocation as every other Workers AI call in
-    // this codebase — confirmed against Cloudflare's own docs before
-    // switching, not assumed), supports the same response_format
-    // json_schema mode, function calling, and multi-turn instruction
-    // following. sanitizeParsed() below is the real guarantee against a
-    // different model's own JSON-schema adherence quirks either way.
+    // Model history. 2026-09-17: switched from llama-3.3-70b-instruct-fp8-fast
+    // (24,000-token window) to @cf/zai-org/glm-4.7-flash (131,072) because long
+    // CVs overflowed the small window. 2026-12-04: switched BACK. glm-4.7-flash is
+    // a REASONING model: it "thinks" before it answers, and live logs showed that
+    // call hanging for ~235s and then erroring (or answering with nothing usable)
+    // on every upload since 2026-09-28 — no CV had parsed since mid-September, and
+    // candidates saw an endless spinner. llama-3.3-70b-instruct-fp8-fast is
+    // non-reasoning, documented as supporting JSON Mode, and Cloudflare lists it
+    // among the models that remain active. Its smaller window is handled below:
+    // the CV text budget is computed from this window, long CVs keep their head
+    // and tail, and a context-length error retries once with half the budget.
     //
-    // We reserve RESPONSE_TOKENS for the response, leaving the rest for
-    // the system prompt + CV text. A hardcoded MAX_CV_TEXT_CHARS drifted
-    // out of budget twice on the old, much tighter window every time the
-    // professions/skills/qualification-type catalogues baked into
-    // systemPrompt grew — compute the CV-text budget from
-    // systemPrompt.length instead, so it always leaves real headroom no
-    // matter how large the catalogues get later, on this model or any
-    // future one. ~3 chars/token is a conservative estimate for CV-style
-    // text (bullets/punctuation skew denser than prose).
-    const CV_MODEL = "@cf/zai-org/glm-4.7-flash";
-    const CONTEXT_WINDOW_TOKENS = 131072;
+    // We reserve RESPONSE_TOKENS for the response, leaving the rest for the
+    // system prompt + CV text. Compute the CV-text budget from
+    // systemPrompt.length instead of hardcoding it, so it always leaves real
+    // headroom however large the catalogues grow. ~3 chars/token is a
+    // conservative estimate for CV-style text.
+    const CV_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+    const CONTEXT_WINDOW_TOKENS = 24000;
     const RESPONSE_TOKENS = 4000; // matches max_tokens below — a bit more than the old model's 3000, since a bigger input budget can genuinely surface more employment_history/qualifications entries to enumerate in the response
     const CHARS_PER_TOKEN = 3;
     const CV_WRAPPER_CHARS = 250; // "Extract this CV..." prefix + the truncation-notice suffix, both fixed strings below
@@ -2044,27 +2055,33 @@ candidates.post("/me/cv", async (c) => {
     // that happens, retry once with the budget halved before giving up —
     // genuine resilience against the estimate being wrong, not just a
     // better guess at a fixed number.
+    const callModel = (text: string, truncated: boolean) =>
+      withTimeout(
+        c.env.AI.run(CV_MODEL, {
+          messages: buildMessages(text, truncated),
+          response_format: CV_RESPONSE_FORMAT,
+          max_tokens: RESPONSE_TOKENS,
+        }),
+        Math.min(CV_AI_ATTEMPT_TIMEOUT_MS, timeLeft()),
+        "CV model call",
+      );
+
     let result;
     try {
-      result = await c.env.AI.run(CV_MODEL, {
-        messages: buildMessages(cvText, cvTextTruncated),
-        response_format: CV_RESPONSE_FORMAT,
-        max_tokens: RESPONSE_TOKENS,
-      });
+      result = await callModel(cvText, cvTextTruncated);
     } catch (err) {
+      if (err instanceof TimeoutError) throw err; // never retry a hang: that would double the wait
       const msg = err instanceof Error ? err.message : String(err);
       if (!/maximum context length|context length|BadRequestError/i.test(msg)) throw err;
       console.error("[cv-import] first attempt exceeded context window, retrying with a smaller budget:", msg);
       ({ text: cvText, truncated: cvTextTruncated } = truncateCvText(conversion.data, Math.floor(MAX_CV_TEXT_CHARS / 2)));
-      result = await c.env.AI.run(CV_MODEL, {
-        messages: buildMessages(cvText, cvTextTruncated),
-        response_format: CV_RESPONSE_FORMAT,
-        max_tokens: RESPONSE_TOKENS,
-      });
+      result = await callModel(cvText, cvTextTruncated);
     }
+    console.log(`[cv-import] model=${CV_MODEL} ms=${Date.now() - startedAt} cvChars=${cvText.length} truncated=${cvTextTruncated}`);
 
     const rawResponse = typeof result === "object" && result !== null && "response" in result ? (result as { response?: unknown }).response : undefined;
     if (!rawResponse) {
+      console.error("[cv-import] model returned no usable response; result keys:", typeof result === "object" && result !== null ? Object.keys(result as object) : typeof result);
       const detail = "We couldn't read that CV. Try a different file, or fill it in yourself.";
       await supabase.from("cv_imports").update({ status: "unreadable", error_detail: detail }).eq("id", importRow.id);
       return c.json({ cv_import: { ...importRow, status: "unreadable", error_detail: detail } });
@@ -2120,9 +2137,12 @@ candidates.post("/me/cv", async (c) => {
     // real detail for us, store/return a message a candidate can act on.
     const rawMessage = err instanceof Error ? err.message : String(err);
     console.error("[cv-import] parsing failed:", rawMessage);
-    const message = /maximum context length|BadRequestError/i.test(rawMessage)
-      ? "This CV was too long for us to process. Try a shorter file, or fill it in yourself."
-      : "CV parsing failed. Please try again, or fill it in yourself.";
+    const message =
+      err instanceof TimeoutError
+        ? "This is taking longer than expected, so we've stopped. Please try again in a moment, or fill it in yourself."
+        : /maximum context length|BadRequestError/i.test(rawMessage)
+          ? "This CV was too long for us to process. Try a shorter file, or fill it in yourself."
+          : "CV parsing failed. Please try again, or fill it in yourself.";
     await supabase.from("cv_imports").update({ status: "failed", error_detail: message }).eq("id", importRow.id);
     return c.json({ cv_import: { ...importRow, status: "failed", error_detail: message } });
   }
