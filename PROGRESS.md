@@ -6398,3 +6398,9 @@ Verified on a scratch Postgres (`tests/network/behaviour.sql`, 23 checks incl.
 applying the migration twice) plus 14 new unit tests (245 total pass).
 **Deploy order matters:** apply migration 0070 BEFORE the code (the code writes
 the new column).
+
+Review follow-up (Graphify bot, P2, verified real): the member profile route also
+returned `candidate_badges`, which can reveal registrations/experience that the
+published-only rules hide. Fixed: badges are withheld for unpublished profiles
+(`tests/network/profile-badges.test.ts`, 247 tests). Separately flagged, not
+changed: `candidate_badges` is publicly readable (`USING (true)`, role public).

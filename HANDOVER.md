@@ -3374,5 +3374,9 @@ requires a published profile (non-negotiable: employers never see unfinished or
 unpublished profiles). Helper: `candidate_peer_discoverable(uuid)` (active,
 named, discoverable). Opting out hides you from Discover and new requests but
 not from existing/pending connections. Unfinished profiles expose only what the
-member entered (name, headline, town, profession, current job, photo); About and
-the detail sections stay published-only. See PROGRESS.md 2026-12-04 (later).
+member entered (name, headline, town, profession, current job, photo); About, the
+detail sections and **badges** stay published-only (`GET /candidates/:id/profile`
+withholds badges for unpublished profiles). **Pre-existing, NOT changed:**
+`candidate_badges` has a `USING (true)` read policy for role `public`, so anyone
+with the public key can list badge rows by candidate id (no names) — worth a
+separate decision. See PROGRESS.md 2026-12-04 (later).

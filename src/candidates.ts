@@ -1245,7 +1245,7 @@ candidates.get("/:id/profile", async (c) => {
   const supabase = c.get("supabase");
   const targetId = c.req.param("id");
 
-  const [profileResult, professionsResult, skillsResult, employmentResult, qualificationsResult, registrationsResult, badgesResult, postsResult] =
+  const [profileResult, professionsResult, skillsResult, employmentResult, qualificationsResult, registrationsResult, badgesResult, postsResult, publishedResult] =
     await Promise.all([
       supabase.from("candidate_peer_profile").select("*").eq("id", targetId).single(),
       supabase.from("candidate_professions").select("profession_id, is_primary, professions(id, name, family, regulator)").eq("candidate_id", targetId),
@@ -1255,9 +1255,16 @@ candidates.get("/:id/profile", async (c) => {
       supabase.from("candidate_peer_registrations").select("*").eq("candidate_id", targetId),
       supabase.from("candidate_badges").select("badge_code, awarded_at, expires_at, badges(code, label, grade, family, description)").eq("candidate_id", targetId),
       supabase.from("candidate_peer_feed").select("*").eq("candidate_id", targetId).order("created_at", { ascending: false }).limit(20),
+      supabase.rpc("candidate_is_published", { p_candidate_id: targetId }),
     ]);
 
   if (profileResult.error) return c.json({ error: "Not found" }, 404);
+
+  // Badges (e.g. a verified registration, derived years of experience) can reveal
+  // exactly what the published-only rules hide for experience, qualifications and
+  // registrations, and candidate_badges itself has no such rule. So an unfinished
+  // (Network-discoverable but unpublished, migration 0070) profile shows no badges.
+  const badges = publishedResult.data === true ? badgesResult.data || [] : [];
 
   return c.json({
     profile: profileResult.data,
@@ -1266,7 +1273,7 @@ candidates.get("/:id/profile", async (c) => {
     employment_history: employmentResult.data || [],
     qualifications: qualificationsResult.data || [],
     registrations: registrationsResult.data || [],
-    badges: badgesResult.data || [],
+    badges,
     posts: postsResult.data || [],
   });
 });
