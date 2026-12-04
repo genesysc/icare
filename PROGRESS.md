@@ -6370,3 +6370,31 @@ hard timeouts (PDF 20s, model 50s, whole parse 80s) so a row can never be left a
 reading" hint; extra logging (`[cv-import] model= ms=`; keys of an empty result).
 Tests: `tests/cv/cv-import.test.ts` (230 total pass). Stuck old `parsing` rows
 left as-is (nothing reads them).
+
+---
+
+## 2026-12-04 (later) — Network discoverability, "option A" (migration 0070)
+
+Founder: members should be able to discover each other in the Network even if
+their profile isn't finished. Until now Discover, connection requests, peer
+photos and member profile pages all required `is_published` (the employer
+"findable" flag, only settable by finished profiles): 28 of 38 members were
+invisible. Built a SEPARATE flag, `candidates.peer_discoverable` (default on),
+that governs only the candidate-to-candidate Network:
+
+- `candidate_discover` / `candidate_peer_profile` views: need an active, named
+  member with `peer_discoverable` (or an existing/pending connection with the
+  viewer, so opting out doesn't break current connections). `About` only shows
+  once published. Closed accounts and blank names never listed.
+- `connections_requester_insert` policy and `GET /candidates/:id/photo` use the
+  new `candidate_peer_discoverable(uuid)` helper.
+- `/visibility`: new "Show me in Network" switch (`PATCH /candidates/me
+  {peer_discoverable}`), explained as separate from employer visibility.
+- UNCHANGED: employer search/views/policies, peer registrations + feed (still
+  published-only), peer-read policies on experience/skills/qualifications.
+- One unpublished seeded test account kept hidden (preserves current visibility).
+
+Verified on a scratch Postgres (`tests/network/behaviour.sql`, 23 checks incl.
+applying the migration twice) plus 14 new unit tests (245 total pass).
+**Deploy order matters:** apply migration 0070 BEFORE the code (the code writes
+the new column).

@@ -3359,3 +3359,20 @@ webhook deliveries can send a false orphan alert; a malformed
 `client_reference_id` makes Stripe retry; an expired browser token shows "link not
 found"; no bank feed (founder marks bank payments by hand); Stripe async methods
 are not handled (card-only link).
+
+
+---
+
+## 34. Network discoverability (founder, 2026-12-04; migration `0070`)
+
+Member-to-member features (Discover, connection requests, peer photos, member
+profile pages) no longer require a published/finished profile. They use
+`candidates.peer_discoverable` (default true, switchable on `/visibility` as
+"Show me in Network"), which is **separate from `is_published`**, the employer
+"Findable by employers" flag. Employer-facing visibility is unchanged and still
+requires a published profile (non-negotiable: employers never see unfinished or
+unpublished profiles). Helper: `candidate_peer_discoverable(uuid)` (active,
+named, discoverable). Opting out hides you from Discover and new requests but
+not from existing/pending connections. Unfinished profiles expose only what the
+member entered (name, headline, town, profession, current job, photo); About and
+the detail sections stay published-only. See PROGRESS.md 2026-12-04 (later).
