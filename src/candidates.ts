@@ -253,15 +253,17 @@ candidates.get("/me/photo", async (c) => {
 // identity is free-for-all between candidates (see migration 0030's
 // header comment), so the only checks are the same ones candidate_
 // discover already enforces — signed in as a candidate, viewing a member
-// who is discoverable in the Network (migration 0070: active, named, and
-// has not switched Network visibility off — finished profile NOT required).
+// who is visible in the Network (migration 0070: active, named, and either
+// discoverable or already connected — finished profile NOT required).
 candidates.get("/:id/photo", async (c) => {
   const supabase = c.get("supabase");
   const targetId = c.req.param("id");
 
   const [{ data: isCandidate }, { data: isDiscoverable }] = await Promise.all([
     supabase.rpc("current_role_is", { p_role: "candidate" }),
-    supabase.rpc("candidate_peer_discoverable", { p_candidate_id: targetId }),
+    // "visible" = discoverable OR already connected (migration 0070), the same rule
+    // the Discover/profile views use, so opting out never blanks a connection's photo.
+    supabase.rpc("candidate_peer_visible", { p_candidate_id: targetId }),
   ]);
   if (!isCandidate || !isDiscoverable) return c.json({ error: "Not found" }, 404);
 

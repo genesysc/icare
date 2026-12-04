@@ -66,19 +66,26 @@ describe("PATCH /candidates/me peer_discoverable", () => {
 
 describe("GET /candidates/:id/photo (peer photo)", () => {
   const photo = { body: "bytes", httpMetadata: { contentType: "image/jpeg" } };
-  it("serves the photo of a discoverable member, even if their profile is unfinished", async () => {
-    setSb({ current_role_is: true, candidate_peer_discoverable: true });
+  it("serves the photo of a member the caller may see, even if their profile is unfinished", async () => {
+    setSb({ current_role_is: true, candidate_peer_visible: true });
     const r = await call("/11111111-2222-3333-4444-555555555555/photo", undefined, env(photo));
     expect(r.status).toBe(200);
-    expect(rpcCalls.some((c) => c.fn === "candidate_peer_discoverable")).toBe(true);
+    expect(rpcCalls.some((c) => c.fn === "candidate_peer_visible")).toBe(true);
     expect(rpcCalls.some((c) => c.fn === "candidate_is_published")).toBe(false);
   });
-  it("404s a member who has switched Network visibility off", async () => {
-    setSb({ current_role_is: true, candidate_peer_discoverable: false });
+  it("still serves the photo of someone who opted out of the Network but is already connected (visible = discoverable OR connected)", async () => {
+    // The database answers "visible" true for an existing connection; the route must trust that answer
+    // and must not fall back to the stricter discoverable-only rule.
+    setSb({ current_role_is: true, candidate_peer_visible: true, candidate_peer_discoverable: false });
+    expect((await call("/11111111-2222-3333-4444-555555555555/photo", undefined, env(photo))).status).toBe(200);
+    expect(rpcCalls.some((c) => c.fn === "candidate_peer_discoverable")).toBe(false);
+  });
+  it("404s a member who has switched Network visibility off and is not connected", async () => {
+    setSb({ current_role_is: true, candidate_peer_visible: false });
     expect((await call("/11111111-2222-3333-4444-555555555555/photo", undefined, env(photo))).status).toBe(404);
   });
   it("404s a caller who is not a candidate (e.g. an employer)", async () => {
-    setSb({ current_role_is: false, candidate_peer_discoverable: true });
+    setSb({ current_role_is: false, candidate_peer_visible: true });
     expect((await call("/11111111-2222-3333-4444-555555555555/photo", undefined, env(photo))).status).toBe(404);
   });
 });

@@ -6407,3 +6407,9 @@ changed: `candidate_badges` is publicly readable (`USING (true)`, role public).
 Second review point (verified real): Discover's DBS-derived `identity_verified`
 tick was visible for unfinished members. Fixed in migration 0070 (not yet applied
 live): tick only for published members; checked on a scratch Postgres (25 checks).
+Third review point (verified real): the peer photo route used the strict
+`candidate_peer_discoverable`, so a member who opted out of the Network would show
+a blank photo to people they're already connected to, although the Discover and
+profile views keep them visible. Added `candidate_peer_visible(uuid)` (discoverable
+OR existing/pending connection; active + named) for the photo route; connection
+requests keep the stricter rule. 250 tests, 31 scratch-Postgres checks.

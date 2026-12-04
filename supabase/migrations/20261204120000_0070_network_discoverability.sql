@@ -61,6 +61,38 @@ $$;
 revoke execute on function public.candidate_peer_discoverable(uuid) from public, anon;
 grant execute on function public.candidate_peer_discoverable(uuid) to authenticated;
 
+-- "May the CALLER see this member?" = discoverable, OR an existing/pending
+-- connection with the caller (so opting out never strands current connections),
+-- and in both cases the account must be active and named. Matches the
+-- candidate_discover / candidate_peer_profile views exactly; used by the peer
+-- photo route. Connection REQUESTS deliberately keep the stricter
+-- candidate_peer_discoverable rule above, so nobody can start a new connection
+-- with a member who opted out.
+create or replace function public.candidate_peer_visible(p_candidate_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (select a.status = 'active'
+            and btrim(coalesce(a.full_name, '')) <> ''
+            and (c.peer_discoverable
+                 or exists (select 1
+                              from connections k
+                             where k.status in ('pending', 'accepted')
+                               and ((k.requester_id = auth.uid() and k.addressee_id = c.id)
+                                 or (k.addressee_id = auth.uid() and k.requester_id = c.id))))
+       from candidates c
+       join accounts a on a.id = c.id
+      where c.id = p_candidate_id),
+    false);
+$$;
+
+revoke execute on function public.candidate_peer_visible(uuid) from public, anon;
+grant execute on function public.candidate_peer_visible(uuid) to authenticated;
+
 create or replace view public.candidate_discover as
  SELECT c.id,
     c.headline,

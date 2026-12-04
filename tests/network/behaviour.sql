@@ -92,6 +92,13 @@ select assert_eq('helper: blank name', candidate_peer_discoverable('00000000-000
 select assert_eq('helper: closed', candidate_peer_discoverable('00000000-0000-0000-0000-00000000000e')::text, 'false');
 select assert_eq('helper: unknown id', candidate_peer_discoverable('00000000-0000-0000-0000-0000000000ff')::text, 'false');
 
+select assert_eq('visible: unfinished discoverable', candidate_peer_visible('00000000-0000-0000-0000-00000000000b')::text, 'true');
+select assert_eq('visible: opted-out but already connected', candidate_peer_visible('00000000-0000-0000-0000-000000000011')::text, 'true');
+select assert_eq('visible: opted-out stranger', candidate_peer_visible('00000000-0000-0000-0000-00000000000c')::text, 'false');
+select assert_eq('visible: closed', candidate_peer_visible('00000000-0000-0000-0000-00000000000e')::text, 'false');
+select assert_eq('visible: blank name', candidate_peer_visible('00000000-0000-0000-0000-00000000000d')::text, 'false');
+select assert_eq('discoverable stays strict for a connected opt-out (no new requests)', candidate_peer_discoverable('00000000-0000-0000-0000-000000000011')::text, 'false');
+
 -- connection requests (RLS policy)
 insert into connections (requester_id, addressee_id) values ('00000000-0000-0000-0000-0000000000aa', '00000000-0000-0000-0000-00000000000b');
 select assert_eq('can request an unfinished, discoverable member', (select count(*)::text from connections where addressee_id = '00000000-0000-0000-0000-00000000000b'), '1');

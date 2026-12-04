@@ -69,4 +69,17 @@ describe("migration 0070 network discoverability", () => {
     const view = section("create or replace view public.candidate_discover", "create or replace view public.candidate_peer_profile");
     expect(view).toMatch(/case when c\.is_published then .*dbs\.reviewed_at is not null else false end as identity_verified/s);
   });
+
+  it("adds a 'visible' helper (discoverable OR already connected) for the photo route, and keeps requests on the stricter rule", () => {
+    const fn = section("create or replace function public.candidate_peer_visible", "create or replace view");
+    expect(fn).toContain("security definer");
+    expect(fn).toContain("set search_path = public");
+    expect(fn).toContain("c.peer_discoverable");
+    expect(fn).toContain("from connections");
+    expect(fn).toContain("a.status = 'active'");
+    expect(lower).toMatch(/revoke execute on function public\.candidate_peer_visible\(uuid\) from public, anon/);
+    const policy = section("alter policy connections_requester_insert", ";");
+    expect(policy).toContain("candidate_peer_discoverable(addressee_id)");
+    expect(policy).not.toContain("candidate_peer_visible");
+  });
 });
