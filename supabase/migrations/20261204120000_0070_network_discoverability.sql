@@ -55,7 +55,10 @@ as $$
        from candidates c
        join accounts a on a.id = c.id
       where c.id = p_candidate_id),
-    false);
+    false)
+    -- Network facts are for members only: an employer calling this RPC directly
+    -- learns nothing about a member's Network visibility.
+    and current_role_is('candidate'::account_role);
 $$;
 
 revoke execute on function public.candidate_peer_discoverable(uuid) from public, anon;
@@ -87,7 +90,8 @@ as $$
        from candidates c
        join accounts a on a.id = c.id
       where c.id = p_candidate_id),
-    false);
+    false)
+    and current_role_is('candidate'::account_role);
 $$;
 
 revoke execute on function public.candidate_peer_visible(uuid) from public, anon;

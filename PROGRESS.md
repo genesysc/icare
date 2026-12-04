@@ -6413,3 +6413,7 @@ a blank photo to people they're already connected to, although the Discover and
 profile views keep them visible. Added `candidate_peer_visible(uuid)` (discoverable
 OR existing/pending connection; active + named) for the photo route; connection
 requests keep the stricter rule. 250 tests, 31 scratch-Postgres checks.
+Fourth review point (verified real, low sensitivity): the two helper RPCs could be
+called directly by an employer to learn whether a member is active/named/visible in
+the Network. Both now return false for non-candidates (251 tests, 33 scratch-Postgres
+checks incl. an employer calling each helper).

@@ -82,4 +82,11 @@ describe("migration 0070 network discoverability", () => {
     expect(policy).toContain("candidate_peer_discoverable(addressee_id)");
     expect(policy).not.toContain("candidate_peer_visible");
   });
+
+  it("both helpers answer false for anyone who is not a candidate (an employer calling the RPC directly learns nothing)", () => {
+    for (const name of ["candidate_peer_discoverable", "candidate_peer_visible"]) {
+      const fn = section(`create or replace function public.${name}`, "$$;\n\nrevoke");
+      expect(fn, name).toContain("current_role_is('candidate'::account_role)");
+    }
+  });
 });

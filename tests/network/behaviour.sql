@@ -117,6 +117,8 @@ exception when insufficient_privilege then raise notice 'ok cannot request as so
 
 -- employers never see the Network
 set test.role = 'employer';
+select assert_eq('employer calling helper learns nothing: discoverable', candidate_peer_discoverable('00000000-0000-0000-0000-00000000000b')::text, 'false');
+select assert_eq('employer calling helper learns nothing: visible', candidate_peer_visible('00000000-0000-0000-0000-00000000000b')::text, 'false');
 select assert_eq('employer sees no members in Discover', (select count(*)::text from candidate_discover), '0');
 select assert_eq('employer sees no member profiles', (select count(*)::text from candidate_peer_profile), '0');
 do $$ begin
