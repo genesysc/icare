@@ -5,6 +5,7 @@ import { sendTransactionalEmail } from "./email";
 import { candidateProfilePublishedEmail } from "./emails/candidate-profile-published";
 import { containsEvaluativeLanguage } from "./employer-chat-guardrail";
 import { TimeoutError, withTimeout } from "./with-timeout";
+import { CV_DOC_MESSAGE, CV_UNSUPPORTED_MESSAGE, decodeFileNameHeader, detectCvFile, isLegacyWord, nameForConverter } from "./cv-file";
 
 type Bindings = {
   SUPABASE_URL: string;
@@ -1926,18 +1927,21 @@ const CV_AI_ATTEMPT_TIMEOUT_MS = 50_000; // one model call
 const CV_TOTAL_BUDGET_MS = 80_000; // conversion + every model attempt
 
 candidates.post("/me/cv", async (c) => {
+  // PDF or Word (.docx). Every refusal below is a complete, plain-language
+  // sentence: the page shows it to the candidate exactly as written.
+  const originalName = decodeFileNameHeader(c.req.header("X-File-Name"));
   const contentType = c.req.header("Content-Type");
-  if (contentType !== "application/pdf") {
-    return c.json({ error: "Content-Type must be application/pdf — CVs must be uploaded as a PDF" }, 400);
+  const kind = detectCvFile(contentType, originalName);
+  if (!kind) {
+    return c.json({ error: isLegacyWord(contentType, originalName) ? CV_DOC_MESSAGE : CV_UNSUPPORTED_MESSAGE }, 400);
   }
 
   const body = await c.req.arrayBuffer();
-  if (body.byteLength === 0) return c.json({ error: "Empty file" }, 400);
-  if (body.byteLength > 8 * 1024 * 1024) return c.json({ error: "File too large — 8MB maximum" }, 400);
+  if (body.byteLength === 0) return c.json({ error: "That file looks empty. Please choose your CV again." }, 400);
+  if (body.byteLength > 8 * 1024 * 1024) return c.json({ error: "That file is over 8MB. Please choose a smaller file." }, 400);
 
   const userId = c.get("userId");
   const supabase = c.get("supabase");
-  const originalName = c.req.header("X-File-Name") || null;
 
   const { data: importRow, error: insertError } = await supabase
     .from("cv_imports")
@@ -1945,7 +1949,7 @@ candidates.post("/me/cv", async (c) => {
       candidate_id: userId,
       storage_path: "",
       original_name: originalName,
-      mime_type: "application/pdf",
+      mime_type: kind.mime,
       byte_size: body.byteLength,
       status: "parsing",
     })
@@ -1953,8 +1957,8 @@ candidates.post("/me/cv", async (c) => {
     .single();
   if (insertError) return c.json({ error: insertError.message }, 400);
 
-  const key = `candidates/${userId}/cv/${importRow.id}.pdf`;
-  await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: "application/pdf" } });
+  const key = `candidates/${userId}/cv/${importRow.id}.${kind.ext}`;
+  await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: kind.mime } });
   await supabase.from("cv_imports").update({ storage_path: key }).eq("id", importRow.id);
 
   const startedAt = Date.now();
@@ -1963,7 +1967,7 @@ candidates.post("/me/cv", async (c) => {
   try {
     const conversion = await withTimeout(
       c.env.AI.toMarkdown(
-        { name: originalName || "cv.pdf", blob: new Blob([body], { type: "application/pdf" }) },
+        { name: nameForConverter(originalName, kind), blob: new Blob([body], { type: kind.mime }) },
         { conversionOptions: { pdf: { images: { convert: false } } } },
       ),
       CV_CONVERT_TIMEOUT_MS,

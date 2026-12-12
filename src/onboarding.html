@@ -331,7 +331,7 @@
     <div class="cv-choice" data-cv-choice>
       <button type="button" class="cv-choice-btn is-primary" data-cv-choose-upload>
         <div class="cv-choice-title">Upload my CV</div>
-        <div class="cv-choice-sub">PDF only, up to 8MB. We'll draft your profile from it — nothing saves until you say so.</div>
+        <div class="cv-choice-sub">PDF or Word (.docx), up to 8MB. We'll draft your profile from it — nothing saves until you say so.</div>
       </button>
       <button type="button" class="cv-choice-btn" data-cv-choose-manual>
         <div class="cv-choice-title">I'll fill it in myself</div>
@@ -341,8 +341,8 @@
 
     <div class="cv-upload-zone" data-cv-upload-zone>
       <div class="field" style="margin-top:0;">
-        <label for="cv-file">Choose your CV (PDF)</label>
-        <div class="file-row"><input id="cv-file" type="file" accept="application/pdf" /></div>
+        <label for="cv-file">Choose your CV (PDF or Word)</label>
+        <div class="file-row"><input id="cv-file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" /></div>
       </div>
       <p class="form-err" data-cv-upload-err></p>
       <div class="record-form-actions">
@@ -1577,6 +1577,29 @@ function icareRequireAuth(signInPath) {
     });
   }
 
+  // ---- cv-kind:start ----
+  // Which files we accept as a CV: PDF or Word .docx. A phone may report an empty or
+  // generic type for a real PDF, so those fall back to the file extension; a clearly
+  // different type is refused. Same rule as src/cv-file.ts (tests run both).
+  function icareCvKind(file) {
+    var PDF = "application/pdf";
+    var DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    var type = String(file.type || "").split(";")[0].trim().toLowerCase();
+    var m = /\.([a-z0-9]+)$/i.exec(String(file.name || "").trim());
+    var ext = m ? m[1].toLowerCase() : "";
+    if (type === PDF || type === "application/x-pdf") return { ok: true, mime: PDF, ext: "pdf" };
+    if (type === DOCX) return { ok: true, mime: DOCX, ext: "docx" };
+    if (type === "" || type === "application/octet-stream" || type === "binary/octet-stream") {
+      if (ext === "pdf") return { ok: true, mime: PDF, ext: "pdf" };
+      if (ext === "docx") return { ok: true, mime: DOCX, ext: "docx" };
+    }
+    if (type === "application/msword" || ext === "doc") {
+      return { ok: false, message: "Older Word (.doc) files can't be read. Please open it in Word and save it as a PDF or a .docx file, then try again." };
+    }
+    return { ok: false, message: "We can read PDF or Word (.docx) CVs. Please choose a file in one of those formats, or fill it in yourself." };
+  }
+  // ---- cv-kind:end ----
+
   // ---- CV intro / upload / review ----
   document.querySelector("[data-cv-choose-manual]").addEventListener("click", function () {
     showWizardShell(1);
@@ -1592,9 +1615,11 @@ function icareRequireAuth(signInPath) {
     var file = document.getElementById("cv-file").files[0];
     var errEl = document.querySelector("[data-cv-upload-err]");
     errEl.className = "form-err";
-    if (!file) { errEl.textContent = "Choose a PDF first."; errEl.className = "form-err is-visible"; return; }
-    if (file.type !== "application/pdf") { errEl.textContent = "PDF files only, for now."; errEl.className = "form-err is-visible"; return; }
-    if (file.size > 8 * 1024 * 1024) { errEl.textContent = "That file is over 8MB — try a smaller PDF."; errEl.className = "form-err is-visible"; return; }
+    if (!file) { errEl.textContent = "Choose your CV first."; errEl.className = "form-err is-visible"; return; }
+    var kind = icareCvKind(file);
+    if (!kind.ok) { errEl.textContent = kind.message; errEl.className = "form-err is-visible"; return; }
+    if (file.size > 8 * 1024 * 1024) { errEl.textContent = "That file is over 8MB. Please choose a smaller file."; errEl.className = "form-err is-visible"; return; }
+    if (file.size === 0) { errEl.textContent = "That file looks empty. Please choose your CV again."; errEl.className = "form-err is-visible"; return; }
 
     document.querySelector("[data-cv-upload-zone]").classList.remove("is-open");
     document.querySelector("[data-cv-parsing]").classList.add("is-visible");
@@ -1617,14 +1642,32 @@ function icareRequireAuth(signInPath) {
 
     icareAuthFetch("/candidates/me/cv", {
       method: "POST",
-      headers: { "Content-Type": "application/pdf", "X-File-Name": file.name },
+      // The file name travels percent-encoded: a raw non-Latin name (or a curly
+      // apostrophe) makes the browser refuse the whole request before it is sent.
+      headers: { "Content-Type": kind.mime, "X-File-Name": encodeURIComponent(file.name) },
       body: file,
       signal: uploadCtrl.signal,
-    }).then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
+    }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (body) { return { ok: res.ok, status: res.status, body: body }; }); })
       .then(function (result) {
         stopUploadTimers();
         document.querySelector("[data-cv-parsing]").classList.remove("is-visible");
+        // An expired sign-in is not an unreadable CV: say so and send them back to sign in.
+        if (result.status === 401) {
+          icareClearSession();
+          resetCvIntroState();
+          errEl.textContent = "Your sign-in has expired. Taking you back to sign in, then you can upload your CV again.";
+          errEl.className = "form-err is-visible";
+          setTimeout(function () { window.location.href = "/sign-in?next=" + encodeURIComponent("/onboarding"); }, 2500);
+          return;
+        }
         var cvImport = result.body && result.body.cv_import;
+        if (!result.ok && !cvImport && result.body && result.body.error) {
+          // The server's own refusal (wrong file type, empty, too big): already a complete sentence.
+          resetCvIntroState();
+          errEl.textContent = result.body.error;
+          errEl.className = "form-err is-visible";
+          return;
+        }
         if (!result.ok || !cvImport || cvImport.status !== "parsed") {
           resetCvIntroState();
           // The backend's error_detail is already a complete, candidate-
