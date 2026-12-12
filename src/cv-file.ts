@@ -40,9 +40,13 @@ export function detectCvFile(contentType: string | null | undefined, fileName: s
   return null;
 }
 
+// Legacy .doc: either declared as Word, or a missing/generic type with a .doc name.
+// A clearly different declared type (image/png, text/plain...) is just "unsupported",
+// even if the name happens to end in .doc.
 export function isLegacyWord(contentType: string | null | undefined, fileName: string | null | undefined): boolean {
   const type = (contentType || "").split(";")[0].trim().toLowerCase();
-  return type === "application/msword" || extensionOf(fileName) === "doc";
+  if (type === "application/msword") return true;
+  return GENERIC_TYPES.has(type) && extensionOf(fileName) === "doc";
 }
 
 // The page sends the file name percent-encoded (an HTTP header can't carry

@@ -19,15 +19,17 @@ const PDF = "application/pdf";
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 const inserted: any[] = [];
+const updates: any[] = [];
 function fakeSb() {
   inserted.length = 0;
+  updates.length = 0;
   (globalThis as any).__sb = {
     from(table: string) {
       let op = "select";
       let vals: any = null;
       const resolve = () => {
         if (table === "cv_imports" && op === "insert") { inserted.push(vals); return { data: { id: "imp-1", candidate_id: "user-1", ...vals }, error: null }; }
-        if (table === "cv_imports" && op === "update") return { data: { id: "imp-1", ...vals }, error: null };
+        if (table === "cv_imports" && op === "update") { updates.push(vals); return { data: { id: "imp-1", ...vals }, error: null }; }
         return { data: [], error: null };
       };
       const q: any = {
@@ -44,11 +46,12 @@ function fakeSb() {
 const goodOutput = { response: { headline: "Nurse", about: "", town: "Bolton", profession_ids: [], skill_ids: [], employment_history: [], qualifications: [], registration: null, sensitive_categories_noticed: [], overall_confidence: "high" } };
 
 let seen: { name?: string; type?: string; putKey?: string; putType?: string } = {};
+let storageFails = false;
 const env = () => {
   seen = {};
   return {
     SUPABASE_URL: "x", SUPABASE_PUBLISHABLE_KEY: "y",
-    MEDIA: { put: async (key: string, _b: unknown, o: any) => { seen.putKey = key; seen.putType = o?.httpMetadata?.contentType; } },
+    MEDIA: { put: async (key: string, _b: unknown, o: any) => { if (storageFails) throw new Error("R2 unavailable"); seen.putKey = key; seen.putType = o?.httpMetadata?.contentType; } },
     AI: {
       toMarkdown: async (f: any) => { seen.name = f.name; seen.type = f.blob.type; return { format: "markdown", data: "Jane Nurse, Registered Nurse, Bolton." }; },
       run: async () => goodOutput,
@@ -61,7 +64,7 @@ const upload = (headers: Record<string, string>, bytes = 4) => {
   return app.request("/candidates/me/cv", { method: "POST", headers, body: new Uint8Array(bytes).fill(65) }, env());
 };
 
-beforeEach(() => { vi.spyOn(console, "error").mockImplementation(() => undefined); vi.spyOn(console, "log").mockImplementation(() => undefined); fakeSb(); });
+beforeEach(() => { storageFails = false; vi.spyOn(console, "error").mockImplementation(() => undefined); vi.spyOn(console, "log").mockImplementation(() => undefined); fakeSb(); });
 afterEach(() => vi.restoreAllMocks());
 
 describe("POST /candidates/me/cv file types", () => {
@@ -111,6 +114,21 @@ describe("POST /candidates/me/cv file types", () => {
     const j: any = await r.json();
     expect(j.error).toContain(".docx");
     expect(inserted.length).toBe(0);
+  });
+  it("a clearly different type named .doc gets the generic message, not the Word one", async () => {
+    const r = await upload({ "Content-Type": "image/png", "X-File-Name": "cv.doc" });
+    expect(r.status).toBe(400);
+    const j: any = await r.json();
+    expect(j.error).not.toContain("Older Word");
+    expect(j.error).toContain("PDF or Word");
+  });
+  it("if saving the file fails, the import ends as failed with a friendly message instead of being left at 'parsing'", async () => {
+    storageFails = true;
+    const r = await upload({ "Content-Type": PDF, "X-File-Name": "cv.pdf" });
+    const j: any = await r.json();
+    expect(j.cv_import.status).toBe("failed");
+    expect(j.cv_import.error_detail.length).toBeGreaterThan(10);
+    expect(updates.at(-1).status).toBe("failed");
   });
   it("refuses an unrelated file type with a friendly message", async () => {
     const r = await upload({ "Content-Type": "image/png", "X-File-Name": "cv.png" });
@@ -168,6 +186,10 @@ describe("onboarding page upload checks", () => {
   it("sends the file name percent-encoded (a raw non-Latin name makes the browser refuse the request before it is sent)", () => {
     expect(html).toContain("encodeURIComponent(file.name)");
     expect(html).not.toMatch(/"X-File-Name":\s*file\.name/);
+  });
+  it("a timeout that fires while the response is being read is reported as a timeout, not as an unreadable CV", () => {
+    // Only a body that isn't JSON is tolerated; an abort must reach the AbortError handler.
+    expect(html).toMatch(/res\.json\(\)\.catch\(function \(e\) \{\s*if \(e && e\.name === "AbortError"\) throw e;/);
   });
   it("handles an expired sign-in with a clear message and a way back, not 'couldn't read that CV'", () => {
     expect(html).toMatch(/res\.status === 401|result\.status === 401/);

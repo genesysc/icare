@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectCvFile, CV_DOC_MESSAGE, CV_UNSUPPORTED_MESSAGE } from "../../src/cv-file";
+import { detectCvFile, isLegacyWord, CV_DOC_MESSAGE, CV_UNSUPPORTED_MESSAGE } from "../../src/cv-file";
 
 const PDF = "application/pdf";
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -35,5 +35,13 @@ describe("detectCvFile", () => {
     expect(CV_DOC_MESSAGE.toLowerCase()).toContain("pdf");
     expect(CV_UNSUPPORTED_MESSAGE.toLowerCase()).toContain("pdf");
     expect(CV_UNSUPPORTED_MESSAGE).toContain("Word");
+  });
+
+  it("only treats a .doc name as legacy Word when the declared type is Word or generic, not when it is clearly something else", () => {
+    expect(isLegacyWord("application/msword", "cv.doc")).toBe(true);
+    expect(isLegacyWord("", "cv.doc")).toBe(true);
+    expect(isLegacyWord("application/octet-stream", "cv.doc")).toBe(true);
+    expect(isLegacyWord("image/png", "cv.doc")).toBe(false);
+    expect(isLegacyWord("text/plain", "cv.doc")).toBe(false);
   });
 });

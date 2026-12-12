@@ -6437,3 +6437,7 @@ before the server created a record. Causes found in code and fixed (no migration
   redirects to sign in. Server refusals (wrong type, empty, >8MB) now show their own
   plain-language message instead of the generic one.
 Tests: `tests/cv/cv-file.test.ts`, `tests/cv/cv-upload-types.test.ts` (273 total pass).
+Review follow-up (Graphify bot, 3 P2s, all verified real and fixed with tests, 277 pass):
+a `.doc` file name with a clearly different type now gets the generic message; a failed
+storage write now ends the import as `failed` instead of leaving it at `parsing`; a 95s
+timeout firing while the response body is read now shows the timeout message.

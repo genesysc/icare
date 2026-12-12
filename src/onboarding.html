@@ -1647,7 +1647,14 @@ function icareRequireAuth(signInPath) {
       headers: { "Content-Type": kind.mime, "X-File-Name": encodeURIComponent(file.name) },
       body: file,
       signal: uploadCtrl.signal,
-    }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (body) { return { ok: res.ok, status: res.status, body: body }; }); })
+    }).then(function (res) {
+        // Tolerate a body that isn't JSON (e.g. a gateway error page), but let an abort
+        // (the 95s timeout firing while the body is being read) reach the handler below.
+        return res.json().catch(function (e) {
+          if (e && e.name === "AbortError") throw e;
+          return {};
+        }).then(function (body) { return { ok: res.ok, status: res.status, body: body }; });
+      })
       .then(function (result) {
         stopUploadTimers();
         document.querySelector("[data-cv-parsing]").classList.remove("is-visible");

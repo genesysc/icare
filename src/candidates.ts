@@ -1957,14 +1957,16 @@ candidates.post("/me/cv", async (c) => {
     .single();
   if (insertError) return c.json({ error: insertError.message }, 400);
 
-  const key = `candidates/${userId}/cv/${importRow.id}.${kind.ext}`;
-  await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: kind.mime } });
-  await supabase.from("cv_imports").update({ storage_path: key }).eq("id", importRow.id);
-
   const startedAt = Date.now();
   const timeLeft = () => CV_TOTAL_BUDGET_MS - (Date.now() - startedAt);
 
   try {
+    // Saving the file is inside the try so a storage failure ends the import as
+    // "failed" (friendly message) instead of leaving the row stuck at "parsing".
+    const key = `candidates/${userId}/cv/${importRow.id}.${kind.ext}`;
+    await c.env.MEDIA.put(key, body, { httpMetadata: { contentType: kind.mime } });
+    await supabase.from("cv_imports").update({ storage_path: key }).eq("id", importRow.id);
+
     const conversion = await withTimeout(
       c.env.AI.toMarkdown(
         { name: nameForConverter(originalName, kind), blob: new Blob([body], { type: kind.mime }) },
