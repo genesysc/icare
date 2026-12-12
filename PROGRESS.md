@@ -6417,3 +6417,27 @@ Fourth review point (verified real, low sensitivity): the two helper RPCs could 
 called directly by an employer to learn whether a member is active/named/visible in
 the Network. Both now return false for non-candidates (251 tests, 33 scratch-Postgres
 checks incl. an employer calling each helper).
+
+---
+
+## 2026-12-12 — CV upload: Word support, phone/PDF quirks, clearer errors
+
+After the 2026-12-04 model fix, the only recorded upload (8 Dec) parsed in 2.3s, but a
+candidate still could not upload and left NO row in `cv_imports`, i.e. the attempt failed
+before the server created a record. Causes found in code and fixed (no migration):
+- Page only accepted `application/pdf` by the file's *reported* type: some phones report
+  an empty/odd type for real PDFs, and Word CVs were refused. Now PDF and Word `.docx`
+  (Workers AI toMarkdown supports `.docx`, not old `.doc`, which gets a "save as PDF or
+  .docx" message). Rule lives in `src/cv-file.ts`; the page carries a copy between
+  `cv-kind` markers and a test runs it against the same cases.
+- The page sent the raw file name in an `X-File-Name` header: a non-Latin name or curly
+  apostrophe makes the browser refuse the whole request. Now percent-encoded and decoded
+  server-side.
+- Expired sign-in showed "We couldn't read that CV"; now says the sign-in expired and
+  redirects to sign in. Server refusals (wrong type, empty, >8MB) now show their own
+  plain-language message instead of the generic one.
+Tests: `tests/cv/cv-file.test.ts`, `tests/cv/cv-upload-types.test.ts` (273 total pass).
+Review follow-up (Graphify bot, 3 P2s, all verified real and fixed with tests, 277 pass):
+a `.doc` file name with a clearly different type now gets the generic message; a failed
+storage write now ends the import as `failed` instead of leaving it at `parsing`; a 95s
+timeout firing while the response body is read now shows the timeout message.
