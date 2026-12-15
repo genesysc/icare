@@ -42,3 +42,12 @@ export function matchRegister(
   }
   return best;
 }
+
+/** Tidy a town from the register ("LAINDON," -> "Laindon"). null if nothing usable. */
+export function cleanTown(town: string | null | undefined): string | null {
+  const t = (town || "").replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, "").replace(/\s+/g, " ");
+  if (!t) return null;
+  const small = new Set(["on", "upon", "under", "in", "le", "the", "of", "cum", "with", "by"]);
+  const cap = (w: string, first: boolean) => (!first && small.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1));
+  return t.toLowerCase().split(" ").map((word) => word.split("-").map((p, i) => cap(p, i === 0)).join("-")).join(" ");
+}

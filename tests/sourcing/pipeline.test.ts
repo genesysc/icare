@@ -92,6 +92,29 @@ describe("processCompany", () => {
   });
 });
 
+describe("location fallback", () => {
+  it("uses the register town when the advert gives no location", async () => {
+    const { store, published, rejected } = fakeStore({ registerTown: async () => "Laindon," });
+    const [id] = await createBatch(store, ["Acme Ltd"]);
+    await processCompany(store, deps({ extractVacancies: async () => [J({ location: "" })] }), id);
+    expect(rejected.length).toBe(0);
+    expect(published[0].job.location).toBe("Laindon");
+  });
+  it("still rejects when there is no register town either", async () => {
+    const { store, published, rejected } = fakeStore({ registerTown: async () => null });
+    const [id] = await createBatch(store, ["Acme Ltd"]);
+    await processCompany(store, deps({ extractVacancies: async () => [J({ location: "" })] }), id);
+    expect(published.length).toBe(0);
+    expect(rejected[0].reasons).toContain("no_location");
+  });
+  it("keeps the advert's own location when it has one", async () => {
+    const { store, published } = fakeStore({ registerTown: async () => "Laindon" });
+    const [id] = await createBatch(store, ["Acme Ltd"]);
+    await processCompany(store, deps(), id);
+    expect(published[0].job.location).toBe("Leeds");
+  });
+});
+
 describe("pay not stated", () => {
   it("publishes a job with no pay figure", async () => {
     const { store, published } = fakeStore();

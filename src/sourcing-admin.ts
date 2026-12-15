@@ -64,6 +64,11 @@ export function supabaseStore(db: SupabaseClient, batchId: string | null): Store
       const row = (data as Array<{ status: string }> | null)?.[0];
       return !!row && row.status !== "none";
     },
+    async registerTown(name) {
+      const { data } = await db.rpc("match_sponsor", { p_name: name });
+      const row = (data as Array<{ status: string; town: string | null }> | null)?.find((r) => r.status !== "none" && r.town);
+      return row?.town ?? null;
+    },
     async existingKeys(companyId) {
       const { data } = await db.from("sponsored_jobs").select("title,town").eq("company_id", companyId).eq("sourced", true);
       return new Set((data ?? []).map((r: any) => jobKey(r.title, r.town ?? "")));
