@@ -1,5 +1,5 @@
 import { CostCapExceeded, RateLimited } from "./firecrawl";
-import { normaliseName } from "./names";
+import { cleanTown, normaliseName } from "./names";
 import type { Contact } from "./contacts";
 import { evaluateJob, jobKey, type Job, type Settings, type Verdict } from "./rules";
 
@@ -13,6 +13,8 @@ export interface Store {
   updateCompany(id: string, patch: Record<string, unknown>): Promise<void>;
   publishedToday(): Promise<number>;
   registerMatched(companyName: string): Promise<boolean>;
+  /** Town the employer is registered in (used when an advert gives no location). */
+  registerTown?(companyName: string): Promise<string | null>;
   existingKeys(companyId: string): Promise<Set<string>>;
   publish(companyId: string, job: Job, verdict: Verdict): Promise<{ published: boolean; reason?: string }>;
   reject(companyId: string, job: Job, reasons: string[]): Promise<void>;
@@ -79,8 +81,14 @@ export async function processCompany(store: Store, deps: Deps, companyId: string
   let published = await store.publishedToday();
   let capped = false;
 
+  let fallbackTown: string | null | undefined; // looked up once, only if needed
   for (const raw of jobs) {
-    const job = { ...raw, applyUrl: resolveApplyUrl(raw.applyUrl, careers) };
+    let location = raw.location;
+    if (!location || !location.trim()) {
+      if (fallbackTown === undefined) fallbackTown = store.registerTown ? cleanTown(await store.registerTown(company.name)) : null;
+      location = fallbackTown ?? "";
+    }
+    const job = { ...raw, location, applyUrl: resolveApplyUrl(raw.applyUrl, careers) };
     const verdict = evaluateJob(job, { registerMatched, existingKeys: keys, settings });
     if (!verdict.publish) { await store.reject(companyId, job, verdict.reasons); continue; }
     if (published >= settings.dailyPublishCap) {

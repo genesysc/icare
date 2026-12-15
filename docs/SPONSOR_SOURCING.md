@@ -13,7 +13,7 @@ email.**
 |---|---|
 | If pay IS stated it must be at least the minimum (setting, default £12.83/hr; annual pay converted at the stated hours, else 37.5 h/week). **Pay not stated is allowed** (founder ruling 2026-11-20) and shows as "Salary not stated". | `below_minimum` |
 | Advert has a working http(s) apply link. If the advert has none of its own, the employer's careers page is used (founder ruling 2026-11-20). | `no_apply_link` |
-| Advert has a location (town/site) | `no_location` |
+| Advert has a location (town/site). If it has none, the employer's register town is used (cleaned up, e.g. "LAINDON," -> "Laindon"); if the register has no town either, the job is rejected. The register town is where the employer is registered, which is not always where the job is. | `no_location` |
 | Company is on the register (matched by name) | `no_register_match` |
 | Same company + title + location is not already listed | `duplicate` |
 | Advert does not say it refuses sponsorship | `sponsorship_refused` |

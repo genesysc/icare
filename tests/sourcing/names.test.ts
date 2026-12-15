@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normaliseName, matchRegister } from "../../src/sourcing/names";
+import { normaliseName, matchRegister, cleanTown } from "../../src/sourcing/names";
 
 describe("normaliseName", () => {
   it("treats Ltd and Limited alike", () => {
@@ -28,4 +28,16 @@ describe("matchRegister", () => {
     expect(matchRegister("Acme Homes Ltd", register)).toBeNull();
   });
   it("rejects empty", () => expect(matchRegister("", register)).toBeNull());
+});
+
+describe("cleanTown", () => {
+  it("strips trailing punctuation and fixes case", () => {
+    expect(cleanTown("Laindon,")).toBe("Laindon");
+    expect(cleanTown("LONDON")).toBe("London");
+    expect(cleanTown(" st albans. ")).toBe("St Albans");
+    expect(cleanTown("Stoke-on-Trent")).toBe("Stoke-on-Trent");
+  });
+  it("returns null when there is nothing usable", () => {
+    for (const t of ["", "  ", ",", null, undefined]) expect(cleanTown(t as string | null)).toBeNull();
+  });
 });
