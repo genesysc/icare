@@ -29,6 +29,13 @@ describe("parseHourlyPay", () => {
   it("does not guess a small bare number", () => {
     expect(parseHourlyPay("13.5", null, 37.5)).toEqual({ hourly: null, reason: "pay_unverified" });
   });
+  it("reads the unit that follows the first figure when an advert gives both annual and hourly pay", () => {
+    const r = parseHourlyPay("Up to £91,182 a year full-time equivalent, pro rata. Up to £46.76 an hour", null, 37.5);
+    expect(r.hourly).toBeCloseTo(91182 / 52 / 37.5, 2);
+  });
+  it("does not trust an absurd hourly figure", () => {
+    expect(parseHourlyPay("£91,182 an hour", null, 37.5)).toEqual({ hourly: null, reason: "pay_unverified" });
+  });
   it("does not guess monthly pay", () => {
     expect(parseHourlyPay("£1,500 per month", null, 37.5)).toEqual({ hourly: null, reason: "pay_unverified" });
   });
