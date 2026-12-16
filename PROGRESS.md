@@ -9,6 +9,15 @@ this file before ending a session (update `HANDOVER.md` too if something
 changes that a fresh agent needs up front). See `AGENTS.md` / `CLAUDE.md`
 for the standing instruction.
 
+## 2026-12-16 — Blog: December ILR set added (14 → 18 posts)
+
+Extended the existing Workers blog per the founder's third handover zip (see HANDOVER §35). 4 new
+posts (ILR HC 791, ILR retention, winter flu/waiting list, nursing support workers), post 5 rewritten,
+3 one-line cross-link edits, `npm run build:blog` regenerated `src/blog-content.ts`. Verified: tsc, 25
+vitest files, `wrangler deploy --dry-run`, live `wrangler dev` (all pages 200, unknown slug 404, canonical
+clean under `?utm_*`, JSON-LD parses, feed 18 items, 4 hero URLs 200). Pending: founder decision on
+overlapping `immigration-salary-list-closing-what-it-means`; re-check list in §35 before relying on dates.
+
 ## 2026-11-20 — Sponsor sourcing tool built (branch claude/adoring-mayer-tlvorf, unmerged)
 
 Built per the founder's handover spec: pay parsing, sponsorship detection + care-title cap, rules
