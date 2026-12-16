@@ -15,7 +15,7 @@ heroImage:
   unsplashId: "1584515933487-779824d29309"
   alt: "Two people holding hands in a gesture of care and support"
   focal: "center"
-featured: true
+featured: false
 relatedPosts: ["social-care-fair-pay-agreement-care-workforce-pathway", "health-care-worker-visa-settlement-2026", "nhs-10-year-workforce-plan-delay"]
 sources:
   - title: "The size and structure of the adult social care sector and workforce in England, 2026"
@@ -127,6 +127,8 @@ If you are a care worker, the data carries a quieter message: **you are more val
 Providers can no longer easily recruit from abroad. Domestic supply is falling. Demand is rising. That combination gives experienced, qualified carers more choice about where they work and more leverage to ask for development, flexibility and progression.
 
 Use it. Keep your training records up to date. Build a professional profile that shows your qualifications and experience clearly. The people who document their careers tend to be the people who get offered the next step.
+
+**Watch the settlement wave.** Many sponsored care workers will reach indefinite leave to remain from 2027, and then be free to move. Read [who replaces them](/blog/care-workers-ilr-retention-who-replaces-them) and the [new ILR rules for care workers](/blog/ilr-care-workers-hc-791-27-january-2027).
 
 ## The bottom line
 

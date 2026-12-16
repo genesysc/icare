@@ -3380,3 +3380,31 @@ withholds badges for unpublished profiles). **Pre-existing, NOT changed:**
 `candidate_badges` has a `USING (true)` read policy for role `public`, so anyone
 with the public key can list badge rows by candidate id (no names) — worth a
 separate decision. See PROGRESS.md 2026-12-04 (later).
+
+## 35. Blog expanded 14 → 18 posts — December ILR set — 2026-12-16
+
+Founder uploaded the third blog handover (17-post launch set; posts 14–17 are
+the ILR / December 2026 set). Same Next.js-vs-Workers mismatch as §15/§23, same
+resolution: extended the existing Hono blog in place, no second stack.
+- **New posts:** `ilr-care-workers-hc-791-27-january-2027` (now the featured
+  post), `care-workers-ilr-retention-who-replaces-them`,
+  `winter-flu-waiting-list-nhs-workforce-december-2026`,
+  `nursing-support-workers-immigration-salary-list-closure-2027`. Their
+  `datePublished`/`dateModified` were set to the real go-live date (2026-12-16)
+  per the handover, not the suggested 17–22 Dec cadence — the blog has **no
+  scheduled-publish filter**, and posts 1/6/8 now link to posts 14–16, so all
+  four had to be live together. Immigration posts keep the `disclaimer`.
+- **Post 5 replaced** with the 16 Dec rewrite (15-year plan dropped 2 Nov 2026).
+  Do not restore the older text.
+- **One-line cross-link edits** applied to posts 1, 6 and 8. The zip's
+  `health-bill…` diff was only the 61-char `seoTitle` that §23 already trimmed
+  to 59 — repo version kept. `social-care-vacancy-rate-2026` set to
+  `featured: false` (one featured post at a time).
+- **Open:** `immigration-salary-list-closing-what-it-means` (repo-only, 19 Oct;
+  not in any handover) now overlaps post 17 on the same topic and its
+  `reviewBy` (2026-12-01) is stale. Left untouched — founder to decide: merge /
+  301 into post 17, or keep both and cross-link.
+- **Re-check before relying on them** (rules start 27 Jan 2027): posts 14, 17
+  (HC 791 text; any further Health and Care route), 15 (adult social care
+  workforce plan, Fair Pay Agreement timetable), 16 (weekly NHS winter data; the
+  7.40m list is October's). Posts 6, 9, 10 also carry past-due `reviewBy` dates.

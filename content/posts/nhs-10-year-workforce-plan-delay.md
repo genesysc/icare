@@ -132,6 +132,8 @@ The [Health Foundation](https://www.health.org.uk/reports-and-analysis/analysis/
 
 And if you have [newly qualified clinicians knocking on your door](/blog/newly-qualified-nurses-physios-no-jobs-2026), this is the moment to find a way to let them in.
 
+**Winter is the test.** Record flu admissions and a rising waiting list show why the plan matters. See [our winter workforce read](/blog/winter-flu-waiting-list-nhs-workforce-december-2026).
+
 ## The bottom line
 
 The 10 Year Workforce Plan will eventually arrive. When it does, it will shape NHS careers for a decade.

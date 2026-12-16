@@ -1,17 +1,17 @@
 ---
 title: "Health and Care Visas in 2026: What Employers and International Workers Need to Know"
 seoTitle: "Health and Care Worker Visa 2026: Rules & Settlement Update"
-metaDescription: "The care worker visa is closed to new overseas applicants and earned settlement is undecided. A plain-English 2026 guide for UK employers and workers."
+metaDescription: "The care worker visa is closed to new applicants and the 15-year ILR plan was dropped. A plain-English guide for UK employers and workers."
 slug: "health-care-worker-visa-settlement-2026"
 category: "Immigration & Sponsorship"
 tags: ["health and care worker visa", "care worker visa closure", "earned settlement", "indefinite leave to remain", "sponsor licence"]
 primaryKeyword: "health and care worker visa 2026"
-secondaryKeywords: ["care worker visa closed", "earned settlement care workers", "ILR 15 years care workers", "sponsoring care workers UK"]
+secondaryKeywords: ["care worker visa closed", "earned settlement care workers", "care worker ILR 10 years", "sponsoring care workers UK"]
 author: "iCare Editorial Team"
 datePublished: "2026-09-30"
-dateModified: "2026-09-30"
+dateModified: "2026-12-16"
 readingTime: 7
-reviewBy: "2026-11-30"
+reviewBy: "2027-01-20"
 heroImage:
   unsplashId: "1544027993-37dbfe43562a"
   alt: "Two hands reaching towards each other between tall concrete walls"
@@ -38,6 +38,9 @@ sources:
   - title: "Adult social care vacancy rate falls to decade low but challenges persist"
     publisher: "National Health Executive"
     url: "https://www.nationalhealthexecutive.com/articles/adult-social-care-vacancy-rate-falls-decade-low-challenges-persist"
+  - title: "Statement of Changes HC 791: earned settlement"
+    publisher: "Free Movement"
+    url: "https://freemovement.org.uk/statement-of-changes-hc-791-earned-settlement/"
   - title: "Health and Care Worker visa changes: what care providers and migrant workers need to know"
     publisher: "Garth Coates Solicitors"
     url: "https://garthcoates.com/health-and-care-worker-visa-changes/"
@@ -50,7 +53,7 @@ faq:
   - q: "Is the Health and Care Worker visa still open for nurses?"
     a: "Yes. The route remains open for eligible registered clinical roles such as nurses, doctors and allied health professionals, subject to the current skill and salary rules."
   - q: "Has the 15-year settlement rule for care workers been introduced?"
-    a: "Not as of mid-September 2026. It was proposed in the November 2025 earned settlement consultation, which closed in February 2026. No change to settlement qualifying periods had been made at the time of writing, and there have been media reports of a possible exemption for existing care workers."
+    a: "No. The Home Secretary dropped the 15-year route on 2 November 2026. From 27 January 2027 the standard wait for most work-visa holders becomes 10 years, with a transitional five-year route for care workers who applied before 12 May 2025 and meet the £25,000 salary test."
 ---
 
 > **Please note:** This article is general information, not legal or immigration advice. Rules change often. Always check [GOV.UK](https://www.gov.uk/health-care-worker-visa) or speak to a regulated immigration adviser before making decisions.
@@ -89,30 +92,27 @@ Skills for Care's latest data shows only around **30,000 new international worke
 
 We explore what that means for staffing in our breakdown of [the 2026 social care vacancy rate](/blog/social-care-vacancy-rate-2026).
 
-## What hasn't been decided: earned settlement
+## Update, 16 December 2026: earned settlement is now decided
 
-In November 2025, the Home Office published proposals for a new system called **earned settlement**.
+*This section replaces an earlier version that described the settlement plan as undecided.*
 
-Under the [consultation](https://www.gov.uk/government/consultations/earned-settlement/a-fairer-pathway-to-settlement-statement-and-accompanying-consultation-on-earned-settlement-accessible), the standard wait for indefinite leave to remain (ILR) would rise from five years to a 10-year baseline, with reductions for factors like higher earnings and increases for others.
+In November 2025, the Home Office proposed a system called **earned settlement**, including a 15-year baseline for workers below degree level. That would have covered most care workers.
 
-The most controversial part: the government consulted on a **15-year baseline** for workers classed as medium-skilled and below. As the [Home Affairs Committee](https://publications.parliament.uk/pa/cm5901/cmselect/cmhaff/1409/report.html) noted, that would include most care workers.
+On 2 November 2026, the Home Secretary [dropped the 15-year route](https://www.irishnews.com/news/uk/mahmood-u-turns-on-plans-to-make-foreign-carers-wait-15-years-for-settlement-CZYKU7RK5NNYNPTIVV73HQ42D4/). On 10 December, the Home Office laid the rules (HC 791). Most start on **27 January 2027**.
 
-A [Lancet Regional Health – Europe commentary](https://pmc.ncbi.nlm.nih.gov/articles/PMC12861310/) estimated the proposals could affect around 616,000 overseas health and care workers who came to the UK between 2022 and 2024.
+The headline changes:
 
-The consultation closed on 12 February 2026.
+- The standard wait for indefinite leave to remain (ILR) goes from five years to **10**.
+- Care workers and senior care workers who applied before 12 May 2025 keep a **transitional five-year route**, if they meet a £25,000 salary and earnings test.
+- Nurses, doctors and eligible allied health professionals keep five years.
+- Applications lodged on or before 26 January 2027 are decided under the current rules.
 
-### Where things stand now
-
-As of the Greater Manchester Immigration Aid Unit's [August 2026 briefing](https://gmiau.org/earned-settlement-august-2026/), no changes to the length of settlement routes had been made for work visas. There have been media reports of a possible exemption for current care workers, but nothing had been confirmed at the time of writing.
-
-**Bottom line for now: the five-year route has not been replaced. But it is under review, and the final shape is unknown.**
-
-We will update this article when a decision is published.
+We explain the detail in [our guide to ILR for care workers](/blog/ilr-care-workers-hc-791-27-january-2027). If you are an employer worried about what happens when sponsored staff gain settlement, read [who replaces them](/blog/care-workers-ilr-retention-who-replaces-them).
 
 ## What international workers can do
 
 **1. Protect your continuous residence.**
-Whatever system applies, gaps and breaches can reset or damage your eligibility. Keep your employment, address and travel records tidy.
+Whatever route applies, gaps and breaches can reset or damage your eligibility. Keep your employment, address and travel records tidy.
 
 **2. Update your visa when you change jobs.**
 If you move employer, change occupation code, or your salary or hours fall below the level your permission was granted on, you usually need to [apply to update your visa](https://www.davidsonmorris.com/health-and-care-visa/). Don't assume a new contract is automatically covered.
@@ -139,8 +139,6 @@ For care worker roles, international recruitment from abroad is no longer an opt
 
 ## The bottom line
 
-The rules for international health and care workers are in their most unsettled state in years.
+The care worker route is closed to new overseas applicants, the transitional window runs to July 2028, and clinical roles remain open.
 
-Some things are fixed: the care worker route is closed to new overseas applicants, the transitional window runs to July 2028, and clinical roles remain open. The biggest question, how long people will wait for settlement, is still open.
-
-Until it's answered, the best strategy for workers and employers is the same: keep records clean, understand exactly which rules apply to you, and don't make long-term decisions on the strength of a headline.
+The settlement question has now been answered: no 15-year wait, but a 10-year default and a narrow five-year route for care workers who applied before 12 May 2025. Dates are firm, so check which route applies to you.

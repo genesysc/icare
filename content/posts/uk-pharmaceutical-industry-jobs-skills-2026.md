@@ -98,7 +98,7 @@ Apprenticeship Levy funding for most postgraduate (Level 7) apprenticeships was 
 
 The UK's Skilled Worker visa cost rose 4.3% in 2025 to **more than £12,000 per person**, the highest of the 13 countries in the ABPI's comparison.
 
-The government is piloting expanded access to the Global Talent visa for ABPI members and other R&D-intensive businesses. But the ABPI warns the benefit could be undermined if settlement timelines for talent and their dependants are pulled apart. That links directly to the unresolved [earned settlement proposals](/blog/health-care-worker-visa-settlement-2026).
+The government is piloting expanded access to the Global Talent visa for ABPI members and other R&D-intensive businesses. But the ABPI warns the benefit could be undermined if settlement timelines for talent and their dependants are pulled apart. That links directly to the new [earned settlement rules](/blog/ilr-care-workers-hc-791-27-january-2027), which start on 27 January 2027.
 
 ## Clinical research: a pipeline problem you can see
 
