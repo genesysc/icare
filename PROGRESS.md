@@ -6450,3 +6450,14 @@ Review follow-up (Graphify bot, 3 P2s, all verified real and fixed with tests, 2
 a `.doc` file name with a clearly different type now gets the generic message; a failed
 storage write now ends the import as `failed` instead of leaving it at `parsing`; a 95s
 timeout firing while the response body is read now shows the timeout message.
+
+---
+
+## 2026-12-22 — Ireland interest form `/ireland` (branch `claude/ireland-landing-page`, NOT deployed)
+
+Public landing page + form: name, email, phone/WhatsApp, CV (PDF/.docx), driving licence (PDF/JPG/PNG),
+8MB each, consent required. Files in R2 `ireland/<id>/{cv,licence}`, rows in `ireland_applications`
+(migration `0071`, **not applied**). Admin tab "Ireland" lists and downloads. Employer is deliberately
+not named. Code: `src/ireland.ts`, `src/ireland.html`; tests `tests/ireland/`.
+Before go-live: apply `0071`, then deploy; test one real submission. Pending: founder sign-off on copy,
+rate limiting / Turnstile on the public upload, manual 12-month deletion (no automatic purge or delete button).

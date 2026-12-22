@@ -3408,3 +3408,10 @@ resolution: extended the existing Hono blog in place, no second stack.
   (HC 791 text; any further Health and Care route), 15 (adult social care
   workforce plan, Fair Pay Agreement timetable), 16 (weekly NHS winter data; the
   7.40m list is October's). Posts 6, 9, 10 also carry past-due `reviewBy` dates.
+
+## 36. Ireland interest form `/ireland` — 2026-12-22 (PR open; migration `0071` NOT applied)
+
+Public form (name, email, phone/WhatsApp, CV, driving licence) for Ireland care roles:
+`src/ireland.ts`, `src/ireland.html`, admin tab "Ireland". The employer is deliberately not named
+(this repo is public too). **Apply `0071` before merging** — merging to `main` auto-deploys, and
+the form fails to save without the table. Open items: PROGRESS.md 2026-12-22.

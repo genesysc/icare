@@ -57,6 +57,8 @@ import { scheduledNewsRefresh } from "./news-ingest";
 import { processSignupAlerts } from "./signup-alerts";
 import community from "./community";
 import coachingApi from "./coaching";
+import ireland from "./ireland";
+import irelandPage from "./ireland.html";
 
 type Bindings = {
   SUPABASE_URL: string;
@@ -83,6 +85,9 @@ app.route("/community", community);
 app.route("/coaching", coachingApi);
 app.route("/sponsors", sponsors);
 app.route("/sponsored-jobs", sponsoredJobs);
+// Ireland care roles interest form (migration 0071).
+app.get("/ireland", (c) => c.html(irelandPage));
+app.route("/ireland", ireland);
 
 app.get("/", (c) => c.html(landingPage));
 

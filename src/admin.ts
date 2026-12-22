@@ -16,6 +16,7 @@ import { anonClient, confirmUrl, one, sendFinalDocument, toAgreement, tokenFor, 
 // scores or rankings (HANDOVER non-negotiable #5).
 
 type Bindings = {
+  MEDIA: R2Bucket;
   SUPABASE_URL: string;
   SUPABASE_PUBLISHABLE_KEY: string;
   SENDER_API_KEY?: string;
@@ -226,6 +227,28 @@ admin.post("/coaching/:id/resolve-mismatch", async (c) => {
   const { subject, html } = coachingConfirmRequestEmail(toAgreement(r), confirmUrl(token));
   const emailed = (await sendTransactionalEmail(c.env, r.email as string, subject, html)).sent;
   return c.json({ status: "resolved", emailed });
+});
+
+// Ireland interest form (migration 0071). Files are fetched by application id
+// only, so no storage path ever comes from the request or a table row.
+admin.get("/ireland", async (c) => {
+  const { data, error } = await c.get("supabase").rpc("admin_ireland_applications");
+  if (error) return c.json({ error: error.message }, 500);
+  return c.json({ applications: data || [] });
+});
+
+admin.get("/ireland/:id/:file{cv|licence}", async (c) => {
+  const { id, file } = c.req.param();
+  if (!UUID.test(id)) return c.json({ error: "Not found" }, 404);
+  const object = await c.env.MEDIA.get(`ireland/${id}/${file}`);
+  if (!object) return c.json({ error: "File not found" }, 404);
+  return new Response(object.body, {
+    headers: {
+      "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
+      "Content-Disposition": "attachment",
+      "Cache-Control": "no-store",
+    },
+  });
 });
 
 export default admin;
