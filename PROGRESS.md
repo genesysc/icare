@@ -6461,3 +6461,8 @@ Public landing page + form: name, email, phone/WhatsApp, CV (PDF/.docx), driving
 not named. Code: `src/ireland.ts`, `src/ireland.html`; tests `tests/ireland/`.
 Before go-live: apply `0071`, then deploy; test one real submission. Pending: founder sign-off on copy,
 rate limiting / Turnstile on the public upload, manual 12-month deletion (no automatic purge or delete button).
+
+**Live update (same day):** `0071` applied, PR #92 merged, Worker deployed. Verified: page 200, one test
+submission returned 201 and saved a row ("TEST - please ignore", id f96b592b-2f7e-4e70-abe6-24e07747cbf0;
+remove the row and R2 `ireland/<id>/` when done), admin API 401 without sign-in, bucket not public.
+The GitHub deploy job fails on the Workers routes call (also on earlier runs); the code upload succeeds.
