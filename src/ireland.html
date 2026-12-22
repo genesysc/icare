@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Care jobs in Ireland | iCare</title>
+<meta name="description" content="Support worker and healthcare assistant roles in Ireland for people already in the UK. Register your interest.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=IBM+Plex+Mono&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#330072;--teal:#00A499;--lav:#F4F1F8;--ink:#1c1530;--muted:#5a4d78;--line:#cdbfe3;--bad:#b3261e}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 "Public Sans",system-ui,sans-serif;color:var(--ink);background:var(--lav)}
+a{color:var(--purple)}:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+header{background:var(--purple);color:#fff;padding:20px 16px 44px}
+.wrap{max-width:620px;margin:0 auto}
+.logo{color:#fff;font:600 22px Fraunces,serif;text-decoration:none}
+.eyebrow{font:13px "IBM Plex Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:#7fe0d8;margin:28px 0 8px}
+h1,h2{font-family:Fraunces,serif;line-height:1.15;margin:0 0 10px}h1{font-size:clamp(30px,7vw,44px)}h2{color:var(--purple);font-size:22px}
+main{padding:0 16px 56px}
+.card{background:#fff;border-radius:14px;padding:22px;margin-top:-20px;box-shadow:0 2px 10px rgba(51,0,114,.12)}
+.card+.card{margin-top:16px}
+ul{padding-left:20px;margin:0}li{margin:6px 0}
+label{display:block;font-weight:600;margin:16px 0 4px}
+input[type=text],input[type=email],input[type=tel],input[type=file]{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.hint{font-size:13px;color:var(--muted);margin:4px 0 0}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14px}.check input{margin-top:4px;width:18px;height:18px;flex:none}
+button{width:100%;margin-top:18px;background:var(--purple);color:#fff;border:0;border-radius:999px;padding:14px;font:600 16px "Public Sans",sans-serif;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}
+.hp{position:absolute;left:-9999px}
+#msg{font-weight:600;color:var(--bad);margin:12px 0 0}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="/">iCare</a>
+  <p class="eyebrow">Ireland · Care roles</p>
+  <h1>Support worker and healthcare assistant jobs in Ireland</h1>
+  <p>For people already in the UK who have not been able to find a sponsor or an employer.</p>
+</div></header>
+<main><div class="wrap">
+  <section class="card">
+    <h2>About the roles</h2>
+    <ul>
+      <li>Mostly support worker and healthcare assistant vacancies</li>
+      <li>Several locations across Ireland</li>
+      <li>Interviews or start dates expected after New Year 2027</li>
+      <li>You need a UK or EU driving licence, or one that can be exchanged for an EU licence</li>
+    </ul>
+    <p class="hint">Registering your interest does not guarantee an interview, a job or a work permit.</p>
+  </section>
+
+  <section class="card">
+    <h2>Register your interest</h2>
+    <form id="f" novalidate>
+      <label for="fullName">Full name</label>
+      <input id="fullName" name="fullName" type="text" autocomplete="name" maxlength="200" required>
+      <label for="email">Email address</label>
+      <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+      <label for="phone">Phone or WhatsApp number</label>
+      <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40" required>
+      <label for="cv">Your latest CV</label>
+      <input id="cv" name="cv" type="file" accept=".pdf,.docx" required>
+      <p class="hint">PDF or Word (.docx), up to 8MB.</p>
+      <label for="licence">Copy of your driving licence</label>
+      <input id="licence" name="licence" type="file" accept=".pdf,.jpg,.jpeg,.png" required>
+      <p class="hint">A clear photo or scan: PDF, JPG or PNG, up to 8MB.</p>
+      <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="check"><input type="checkbox" name="consent" value="yes" required>
+        <span>I agree that iCare may keep these details and share them, including my CV and licence copy, with the employer for these roles. See our <a href="/privacy#ireland" target="_blank">privacy notice</a>.</span></label>
+      <button type="submit">Send my details</button>
+      <p id="msg" role="alert"></p>
+    </form>
+    <div id="done" hidden tabindex="-1"><h2>Thank you</h2><p>We have your details. The iCare team will contact you by email, phone or WhatsApp if there is a suitable role.</p></div>
+  </section>
+</div></main>
+<script>
+var f=document.getElementById("f"),msg=document.getElementById("msg");
+f.onsubmit=async function(e){
+  e.preventDefault();msg.textContent="";
+  var bad=f.querySelector(":invalid");
+  if(bad){msg.textContent="Please complete every field and tick the consent box.";bad.focus();return}
+  for(var i of ["cv","licence"]){if(f[i].files[0].size>8*1024*1024){msg.textContent="Each file must be 8MB or smaller.";f[i].focus();return}}
+  var b=f.querySelector("button");b.disabled=true;b.textContent="Sending…";
+  try{
+    var r=await fetch("/ireland/apply",{method:"POST",body:new FormData(f)});
+    var j=await r.json().catch(function(){return{}});
+    if(!r.ok)throw new Error(j.error||"Something went wrong. Please try again.");
+    f.hidden=true;var d=document.getElementById("done");d.hidden=false;d.focus();
+  }catch(err){msg.textContent=err instanceof TypeError?"We couldn't connect. Check your internet and try again.":err.message;b.disabled=false;b.textContent="Send my details"}
+};
+</script>
+</body>
+</html>

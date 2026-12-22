@@ -40,6 +40,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   <button role="tab" data-tab="access" aria-selected="false">Job board access</button>
   <button role="tab" data-tab="applications" aria-selected="false">Applications</button>
   <button role="tab" data-tab="coaching" aria-selected="false">Coaching</button>
+  <button role="tab" data-tab="ireland" aria-selected="false">Ireland</button>
   <button class="ghost" id="to-sourcing">Job sourcing &rarr;</button>
 </nav>
 
@@ -64,6 +65,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   <h2>Job applications</h2>
   <p class="note">Newest first. Applications are shown in date order only: no scores or ranking.</p>
   <div class="tbl"><table id="apps"></table></div>
+</section>
+<section data-panel="ireland" hidden>
+  <h2>Ireland applications</h2>
+  <p class="note">Newest first. CVs and licence copies are personal data: only share them for these roles.</p>
+  <div class="tbl"><table id="ire"></table></div>
 </section>
 <section data-panel="coaching" hidden>
   <h2>Career Coaching agreements</h2>
@@ -120,7 +126,7 @@ function show(name){
   tabs.forEach(function(b){b.setAttribute("aria-selected",b.dataset.tab===name?"true":"false")});
   document.querySelectorAll("[data-panel]").forEach(function(p){p.hidden=p.dataset.panel!==name});
   say("");loadTab(name)}
-function loadTab(n){({overview:loadOverview,members:loadMembers,access:loadAccess,applications:loadApps,coaching:loadCoaching})[n]()}
+function loadTab(n){({overview:loadOverview,members:loadMembers,access:loadAccess,applications:loadApps,coaching:loadCoaching,ireland:loadIreland})[n]()}
 
 var LABEL={members:"Members",members_onboarded:"Finished profile",members_published:"Published profiles",access_requested:"Waiting for access",access_approved:"Access approved",access_declined:"Access declined",open_jobs:"Open jobs",applications_new:"New applications",waitlist:"Waitlist"};
 async function loadOverview(){
@@ -185,6 +191,20 @@ async function loadApps(){
   var a=await api("/applications");if(!a)return;
   fill("apps",["Applied","Job","Employer","Member","Email","Note","Status"],a.applications.map(function(x){
     return[d(x.created_at),x.job_title,x.employer_name,x.full_name,x.email,x.note,x.status]}))}
+
+async function download(x,file,btn){
+  var s=sess();if(!s){signIn();return}
+  btn.disabled=true;
+  var r=await fetch(API+"/ireland/"+x.id+"/"+file,{headers:{Authorization:"Bearer "+s.access_token}});
+  btn.disabled=false;
+  if(!r.ok){say("Couldn't download that file (error "+r.status+").",true);return}
+  var a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());
+  a.download=x.full_name+" "+file+"."+(file==="cv"?x.cv_ext:x.licence_ext);a.click();URL.revokeObjectURL(a.href)}
+async function loadIreland(){
+  var a=await api("/ireland");if(!a)return;
+  fill("ire",["Received","Name","Email","Phone","CV","Licence"],a.applications.map(function(x){
+    return[d(x.created_at),x.full_name,x.email,x.phone,
+      actionBtn("CV","ghost",function(b){download(x,"cv",b)}),actionBtn("Licence","ghost",function(b){download(x,"licence",b)})]}))}
 
 var PHASE={enrolled:["Agreed, not paid",""],paid_awaiting_consent:["Paid, awaiting their confirmation","wait"],paid_outside_awaiting_agreement:["Paid outside system, awaiting their agreement","wait"],active:["Active: paid and confirmed","ok"],mismatch_review:["REVIEW: Stripe amount was not £499","wait"]};
 var payTarget=null;
